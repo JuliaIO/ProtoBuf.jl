@@ -120,7 +120,7 @@ end
         @test s == """
         module main_pb
         include("a_pb.jl")
-        import a_pb
+        import .a_pb
         import ProtoBuf as PB
         using ProtoBuf: OneOf
         using ProtoBuf.EnumX: @enumx

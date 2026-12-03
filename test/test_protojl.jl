@@ -345,3 +345,30 @@ end
         @test length(findall("sub_A_pb.jl", filestr)) == 1
     end
 end 
+module TestNonPackageImports
+using Test
+using ProtoBuf
+
+# Protos without a `package` statement are generated as sibling modules, and the importing
+# module has to be able to load the generated code.
+function roundtrip(m)
+    Main, Sub = m.Main, m.sub_pb.Sub
+    io = IOBuffer()
+    ProtoBuf.encode(ProtoEncoder(io), Main(Sub(5)))
+    return ProtoBuf.decode(ProtoDecoder(IOBuffer(take!(io))), Main) == Main(Sub(5))
+end
+
+@testset "Proto without package imports another proto without package" begin
+    mktempdir() do dir
+        indir = joinpath(dir, "in")
+        outdir = joinpath(dir, "out")
+        mkpath(indir)
+        mkpath(outdir)
+        write(joinpath(indir, "sub.proto"), "syntax = \"proto3\";\nmessage Sub { int64 x = 1; }\n")
+        write(joinpath(indir, "main.proto"), "syntax = \"proto3\";\nimport \"sub.proto\";\nmessage Main { Sub s = 1; }\n")
+        protojl(["main.proto", "sub.proto"], indir, outdir)
+        m = include(joinpath(outdir, "main_pb.jl"))
+        @test Base.invokelatest(roundtrip, m)
+    end
+end
+end # module
