@@ -371,4 +371,29 @@ end
         @test Base.invokelatest(roundtrip, m)
     end
 end
+
+@testset "Imported package named Base coexists with scalar fields" begin
+    mktempdir() do dir
+        write(joinpath(dir, "types.proto"), """
+            syntax = "proto3";
+            package Base;
+            message String { int32 x = 1; }
+            """)
+        write(joinpath(dir, "wrapper.proto"), """
+            syntax = "proto3";
+            import "types.proto";
+            message Wrapper { Base.String item = 1; string plain = 2; }
+            """)
+        protojl("wrapper.proto", dir, dir)
+        m = include(joinpath(dir, "wrapper_pb.jl"))
+        Base.invokelatest(m) do m
+            msg = m.Wrapper(m.Base.String(2), "plain")
+            io = IOBuffer()
+            ProtoBuf.encode(ProtoEncoder(io), msg)
+            decoded = ProtoBuf.decode(ProtoDecoder(seekstart(io)), m.Wrapper)
+            @test decoded.item.x === Int32(2)
+            @test decoded.plain == "plain"
+        end
+    end
+end
 end # module

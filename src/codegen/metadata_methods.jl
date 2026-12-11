@@ -1,7 +1,7 @@
 function maybe_generate_deprecation(io, t::Union{EnumType, ServiceType}, ::Context)
     if parse(Bool, get(t.options, "deprecated", "false"))
         name = safename(t)
-        println(io, "Base.depwarn(\"`$(escape_string(name))` is deprecated.\", nameof($name))")
+        println(io, "$BASE_MODULE.depwarn(\"`$(escape_string(name))` is deprecated.\", nameof($name))")
     end
 end
 
@@ -11,23 +11,21 @@ function maybe_generate_deprecation(io, t::MessageType, ctx::Context)
     # only fall back to a module-scope warning when it won't be.
     ctx.options.add_kwarg_constructors && length(t.fields) > 0 && return
     name = safename(t)
-    println(io, "Base.depwarn(\"`$(escape_string(name))` is deprecated.\", nameof($name))")
+    println(io, "$BASE_MODULE.depwarn(\"`$(escape_string(name))` is deprecated.\", nameof($name))")
 end
 
-function maybe_generate_reserved_fields_method(io, t::MessageType)
+function maybe_generate_reserved_fields_method(io, t::Union{MessageType,EnumType})
     isempty(t.reserved_names) && isempty(t.reserved_nums) && return
-    println(io, "PB.reserved_fields(::Type{", safename(t), "}) = (names = ", string(t.reserved_names), ", numbers = Union{Int,UnitRange{Int}}[", join(t.reserved_nums, ", "), "])")
-end
-
-function maybe_generate_reserved_fields_method(io, t::EnumType)
-    isempty(t.reserved_names) && isempty(t.reserved_nums) && return
-    println(io, "PB.reserved_fields(::Type{", safename(t), ".T}) = (names = ", string(t.reserved_names), ", numbers = Union{Int,UnitRange{Int}}[", join(t.reserved_nums, ", "), "])")
+    names = isempty(t.reserved_names) ? "$BASE_MODULE.String[]" : string(t.reserved_names)
+    suffix = t isa EnumType ? ".T" : ""
+    println(io, "PB.reserved_fields(::Type{", safename(t), suffix, "}) = (names = ", names,
+            ", numbers = Union{$BASE_MODULE.Int,$BASE_MODULE.UnitRange{$BASE_MODULE.Int}}[", join(t.reserved_nums, ", "), "])")
 end
 
 function maybe_generate_extendable_field_numbers_method(io, t::MessageType)
     n = length(t.extensions)
     n == 0 && return
-    print(io, "PB.extendable_field_numbers(::Type{", safename(t), "}) = Union{Int,UnitRange{Int}}[")
+    print(io, "PB.extendable_field_numbers(::Type{", safename(t), "}) = Union{$BASE_MODULE.Int,$BASE_MODULE.UnitRange{$BASE_MODULE.Int}}[")
     print(io, string(t.extensions[1]))
     n == 1 && (println(io, "]"); return)
     for i in 2:n
@@ -116,11 +114,10 @@ function maybe_generate_kwarg_constructor_method(io, t::MessageType, ctx::Contex
         print(io, jl_fieldname(field), !isnothing(val) ? string(" = ", val) : "")
         i < n && print(io, ", ")
     end
-    # If the message is deprecated then inject a `Base.depwarn` into the kwarg constructor 
-    # that fires when the constructor is first called
+    # Emit a deprecation warning when the keyword constructor is called.
     if is_deprecated
         println(io, ")")
-        println(io, "    Base.depwarn(\"`$(escape_string(type_name))` is deprecated.\", nameof($(type_name)))")
+        println(io, "    $BASE_MODULE.depwarn(\"`$(escape_string(type_name))` is deprecated.\", nameof($(type_name)))")
         print(io, "    return ")
         _maybe_parametrize_constructor_to_handle_oneofs(io, t, ctx)
         print(io, "(")
