@@ -235,6 +235,7 @@ function translate(io, rp::ResolvedProtoFile, file_map::Dict{String,ResolvedProt
         end
     end # Otherwise all includes will happen in the enclosing module
     println(io, "import ProtoBuf as PB")
+    println(io, "import Base as ", BASE_MODULE)
 
     # Allow for doing things like "import gRPCClient" or "import gRPCServer" exactly one time per file
     map(h->import_cb(h, io, ctx, p.definitions), values(_external_codegen_handlers))

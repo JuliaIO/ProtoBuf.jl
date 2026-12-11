@@ -87,6 +87,7 @@ end
         s, p, ctx = translate_simple_proto("", Options(always_use_modules=false))
         @test s == """
         import ProtoBuf as PB
+        import Base as var"##Base"
         using ProtoBuf: OneOf
         using ProtoBuf.EnumX: @enumx"""
 
@@ -94,6 +95,7 @@ end
         @test s == """
         module main_pb
         import ProtoBuf as PB
+        import Base as var"##Base"
         using ProtoBuf: OneOf
         using ProtoBuf.EnumX: @enumx
         end # module"""
@@ -103,6 +105,7 @@ end
         s, p, ctx = translate_simple_proto("", Options(always_use_modules=false, common_abstract_type=true))
         @test s == """
         import ProtoBuf as PB
+        import Base as var"##Base"
         using ProtoBuf: AbstractProtoBufMessage
         using ProtoBuf: OneOf
         using ProtoBuf.EnumX: @enumx"""
@@ -113,6 +116,7 @@ end
         @test s == """
         include("a_pb.jl")
         import ProtoBuf as PB
+        import Base as var"##Base"
         using ProtoBuf: OneOf
         using ProtoBuf.EnumX: @enumx"""
 
@@ -122,6 +126,7 @@ end
         include("a_pb.jl")
         import .a_pb
         import ProtoBuf as PB
+        import Base as var"##Base"
         using ProtoBuf: OneOf
         using ProtoBuf.EnumX: @enumx
         end # module"""
@@ -133,6 +138,7 @@ end
         include("p/p.jl")
         import .p
         import ProtoBuf as PB
+        import Base as var"##Base"
         using ProtoBuf: OneOf
         using ProtoBuf.EnumX: @enumx"""
 
@@ -142,6 +148,7 @@ end
         include("p/p.jl")
         import .p
         import ProtoBuf as PB
+        import Base as var"##Base"
         using ProtoBuf: OneOf
         using ProtoBuf.EnumX: @enumx
         end # module"""
@@ -390,12 +397,12 @@ end
 
         @test generate_struct_str(p.definitions["B"], ctx, remaining=Set{String}(["B"])) == """
         struct var"##Stub#B" <: var"##Abstract#B"
-            m::Dict{String,var"##Stub#A"{var"##Stub#B"}}
+            m::Dict{var\"##Base\".String,var"##Stub#A"{var"##Stub#B"}}
         end
         const B = var"##Stub#B"
         """
-        @test CodeGenerators.jl_default_value(p.definitions["B"].fields[1], ctx) == "Dict{String,A}()"
-        @test CodeGenerators.jl_init_value(p.definitions["B"].fields[1], ctx) == "Dict{String,A}()"
+        @test CodeGenerators.jl_default_value(p.definitions["B"].fields[1], ctx) == "Dict{var\"##Base\".String,A}()"
+        @test CodeGenerators.jl_init_value(p.definitions["B"].fields[1], ctx) == "Dict{var\"##Base\".String,A}()"
     end
 
     @testset "Mutually recursive dependency involving where type param is shared with a different dependency" begin
@@ -445,9 +452,9 @@ end
         struct var"##Stub#A"{T1<:Union{Nothing,OneOf{<:Union{var"##Abstract#A",var"##Abstract#B",var"##Abstract#C"}}},T2<:var"##Abstract#C"} <: var"##Abstract#A"
             a::Union{Nothing,var"##Stub#A"{<:Union{Nothing,<:OneOf},T2}}
             o::T1
-            d1::Dict{String,<:var"##Stub#A"{<:Union{Nothing,<:OneOf},T2}}
-            d2::Dict{String,var"##Stub#B"{var"##Stub#A"{<:Union{Nothing,<:OneOf},T2}}}
-            d3::Dict{String,T2}
+            d1::Dict{var\"##Base\".String,<:var"##Stub#A"{<:Union{Nothing,<:OneOf},T2}}
+            d2::Dict{var\"##Base\".String,var"##Stub#B"{var"##Stub#A"{<:Union{Nothing,<:OneOf},T2}}}
+            d3::Dict{var\"##Base\".String,T2}
         end
         const A = var"##Stub#A"{<:Union{Nothing,<:OneOf},var"##Stub#C"}
         """
@@ -455,12 +462,12 @@ end
         @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "Ref{Union{Nothing,A}}(nothing)"
         @test CodeGenerators.jl_default_value(p.definitions["A"].fields[2], ctx) == "nothing"
         @test CodeGenerators.jl_init_value(p.definitions["A"].fields[2], ctx) == "nothing"
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[3], ctx) == "Dict{String,A}()"
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[3], ctx) == "Dict{String,A}()"
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[4], ctx) == "Dict{String,B}()"
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[4], ctx) == "Dict{String,B}()"
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[5], ctx) == "Dict{String,C}()"
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[5], ctx) == "Dict{String,C}()"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[3], ctx) == "Dict{var\"##Base\".String,A}()"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[3], ctx) == "Dict{var\"##Base\".String,A}()"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[4], ctx) == "Dict{var\"##Base\".String,B}()"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[4], ctx) == "Dict{var\"##Base\".String,B}()"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[5], ctx) == "Dict{var\"##Base\".String,C}()"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[5], ctx) == "Dict{var\"##Base\".String,C}()"
 
         @testset "Containers inside oneof-specialized structs are not too narrowly typed" begin
             let _mod = Core.eval(Module(gensym()), Meta.parse(s)).main_pb
@@ -517,9 +524,9 @@ end
         struct var"##Stub#A"{T1<:var"##Abstract#C"} <: var"##Abstract#A"
             a::Union{Nothing,var"##Stub#A"{T1}}
             o::Union{Nothing,OneOf{<:Union{var"##Stub#A"{T1},var"##Stub#B"{var"##Stub#A"{T1}},T1}}}
-            d1::Dict{String,var"##Stub#A"{T1}}
-            d2::Dict{String,var"##Stub#B"{var"##Stub#A"{T1}}}
-            d3::Dict{String,T1}
+            d1::Dict{var\"##Base\".String,var"##Stub#A"{T1}}
+            d2::Dict{var\"##Base\".String,var"##Stub#B"{var"##Stub#A"{T1}}}
+            d3::Dict{var\"##Base\".String,T1}
         end
         const A = var"##Stub#A"{var"##Stub#C"}
         """
@@ -527,12 +534,12 @@ end
         @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "Ref{Union{Nothing,A}}(nothing)"
         @test CodeGenerators.jl_default_value(p.definitions["A"].fields[2], ctx) == "nothing"
         @test CodeGenerators.jl_init_value(p.definitions["A"].fields[2], ctx) == "nothing"
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[3], ctx) == "Dict{String,A}()"
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[3], ctx) == "Dict{String,A}()"
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[4], ctx) == "Dict{String,B}()"
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[4], ctx) == "Dict{String,B}()"
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[5], ctx) == "Dict{String,C}()"
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[5], ctx) == "Dict{String,C}()"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[3], ctx) == "Dict{var\"##Base\".String,A}()"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[3], ctx) == "Dict{var\"##Base\".String,A}()"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[4], ctx) == "Dict{var\"##Base\".String,B}()"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[4], ctx) == "Dict{var\"##Base\".String,B}()"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[5], ctx) == "Dict{var\"##Base\".String,C}()"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[5], ctx) == "Dict{var\"##Base\".String,C}()"
     end
 
     @testset "Type params through transitive dependencies" begin
@@ -550,8 +557,8 @@ end
             b::Union{Nothing,var"##Stub#B"{T1}}
             d::Union{Nothing,var"##Stub#D"{T1}}
             o::Union{Nothing,OneOf{<:Union{var"##Stub#B"{T1},var"##Stub#D"{T1}}}}
-            d1::Dict{String,var"##Stub#B"{T1}}
-            d2::Dict{String,var"##Stub#D"{T1}}
+            d1::Dict{var\"##Base\".String,var"##Stub#B"{T1}}
+            d2::Dict{var\"##Base\".String,var"##Stub#D"{T1}}
         end
         const A = var"##Stub#A"{var"##Stub#C"}
         """
@@ -561,10 +568,10 @@ end
         @test CodeGenerators.jl_init_value(p.definitions["A"].fields[2], ctx) == "Ref{Union{Nothing,D}}(nothing)"
         @test CodeGenerators.jl_default_value(p.definitions["A"].fields[3], ctx) == "nothing"
         @test CodeGenerators.jl_init_value(p.definitions["A"].fields[3], ctx) == "nothing"
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[4], ctx) == "Dict{String,B}()"
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[4], ctx) == "Dict{String,B}()"
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[5], ctx) == "Dict{String,D}()"
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[5], ctx) == "Dict{String,D}()"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[4], ctx) == "Dict{var\"##Base\".String,B}()"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[4], ctx) == "Dict{var\"##Base\".String,B}()"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[5], ctx) == "Dict{var\"##Base\".String,D}()"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[5], ctx) == "Dict{var\"##Base\".String,D}()"
 
         # Parametrized oneof
         s, p, ctx = translate_simple_proto("""
@@ -580,8 +587,8 @@ end
             b::Union{Nothing,var"##Stub#B"{T1}}
             d::Union{Nothing,var"##Stub#D"{T1}}
             o::T2
-            d1::Dict{String,var"##Stub#B"{T1}}
-            d2::Dict{String,var"##Stub#D"{T1}}
+            d1::Dict{var\"##Base\".String,var"##Stub#B"{T1}}
+            d2::Dict{var\"##Base\".String,var"##Stub#D"{T1}}
         end
         const A = var"##Stub#A"{var"##Stub#C",<:Union{Nothing,<:OneOf}}
         """
@@ -591,10 +598,10 @@ end
         @test CodeGenerators.jl_init_value(p.definitions["A"].fields[2], ctx) == "Ref{Union{Nothing,D}}(nothing)"
         @test CodeGenerators.jl_default_value(p.definitions["A"].fields[3], ctx) == "nothing"
         @test CodeGenerators.jl_init_value(p.definitions["A"].fields[3], ctx) == "nothing"
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[4], ctx) == "Dict{String,B}()"
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[4], ctx) == "Dict{String,B}()"
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[5], ctx) == "Dict{String,D}()"
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[5], ctx) == "Dict{String,D}()"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[4], ctx) == "Dict{var\"##Base\".String,B}()"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[4], ctx) == "Dict{var\"##Base\".String,B}()"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[5], ctx) == "Dict{var\"##Base\".String,D}()"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[5], ctx) == "Dict{var\"##Base\".String,D}()"
     end
 
     @testset "Parametrized OneOfs and subtyping in containers" begin
@@ -606,13 +613,13 @@ end
         @test generate_struct_str(p.definitions["A"], ctx) == """
         struct A
             b::Vector{B}
-            m::Dict{String,B}
+            m::Dict{var\"##Base\".String,B}
         end
         """
         @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Vector{B}()"
         @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "PB.BufferedVector{B}()"
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[2], ctx) == "Dict{String,B}()"
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[2], ctx) == "Dict{String,B}()"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[2], ctx) == "Dict{var\"##Base\".String,B}()"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[2], ctx) == "Dict{var\"##Base\".String,B}()"
 
         # Dependencies with parametrized oneofs need to subtype in containers
         s, p, ctx = translate_simple_proto("""
@@ -623,13 +630,13 @@ end
         @test generate_struct_str(p.definitions["A"], ctx) == """
         struct A
             b::Vector{<:B}
-            m::Dict{String,<:B}
+            m::Dict{var\"##Base\".String,<:B}
         end
         """
         @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Vector{B}()"
         @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "PB.BufferedVector{B}()"
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[2], ctx) == "Dict{String,B}()"
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[2], ctx) == "Dict{String,B}()"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[2], ctx) == "Dict{var\"##Base\".String,B}()"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[2], ctx) == "Dict{var\"##Base\".String,B}()"
 
         s, p, ctx = translate_simple_proto("""
         syntax = "proto3";
@@ -639,14 +646,14 @@ end
         @test generate_struct_str(p.definitions["A"], ctx) == """
         struct var"##Stub#A"{T1<:var"##Abstract#B"} <: var"##Abstract#A"
             b::Vector{T1}
-            m::Dict{String,T1}
+            m::Dict{var\"##Base\".String,T1}
         end
         const A = var"##Stub#A"{var"##Stub#B"}
         """
         @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Vector{B}()"
         @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "PB.BufferedVector{B}()"
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[2], ctx) == "Dict{String,B}()"
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[2], ctx) == "Dict{String,B}()"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[2], ctx) == "Dict{var\"##Base\".String,B}()"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[2], ctx) == "Dict{var\"##Base\".String,B}()"
 
         s, p, ctx = translate_simple_proto("""
         syntax = "proto3";
@@ -657,14 +664,14 @@ end
         @test generate_struct_str(p.definitions["A"], ctx, remaining=Set{String}(["A", "B"])) == """
         struct var"##Stub#A"{T1<:var"##Abstract#B"} <: var"##Abstract#A"
             b::Vector{T1}
-            m::Dict{String,T1}
+            m::Dict{var\"##Base\".String,T1}
         end
         const A = var"##Stub#A"{var"##Stub#B"}
         """
         @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Vector{B}()"
         @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "PB.BufferedVector{B}()"
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[2], ctx) == "Dict{String,B}()"
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[2], ctx) == "Dict{String,B}()"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[2], ctx) == "Dict{var\"##Base\".String,B}()"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[2], ctx) == "Dict{var\"##Base\".String,B}()"
 
         s, p, ctx = translate_simple_proto("""
         syntax = "proto3";
@@ -675,14 +682,14 @@ end
         @test generate_struct_str(p.definitions["A"], ctx, remaining=Set{String}(["A", "B"])) == """
         struct var"##Stub#A"{T1<:var"##Abstract#B"} <: var"##Abstract#A"
             b::Vector{<:T1}
-            m::Dict{String,<:T1}
+            m::Dict{var\"##Base\".String,<:T1}
         end
         const A = var"##Stub#A"{var"##Stub#B"{<:Union{Nothing,<:OneOf}}}
         """
         @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Vector{B}()"
         @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "PB.BufferedVector{B}()"
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[2], ctx) == "Dict{String,B}()"
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[2], ctx) == "Dict{String,B}()"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[2], ctx) == "Dict{var\"##Base\".String,B}()"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[2], ctx) == "Dict{var\"##Base\".String,B}()"
     end
 
     @testset "Different oneof fields shouldn't share type param even their schemas are identical" begin
@@ -691,7 +698,7 @@ end
         message A { oneof o1 { string s1 = 1; sint32 i1 = 2; }; oneof o2 { string s2 = 3; sint32 i2 = 4; }; }
         """, Options(parametrize_oneofs=true))
         @test generate_struct_str(p.definitions["A"], ctx) == """
-        struct A{T1<:Union{Nothing,OneOf{<:Union{String,Int32}}},T2<:Union{Nothing,OneOf{<:Union{String,Int32}}}}
+        struct A{T1<:Union{Nothing,OneOf{<:Union{var\"##Base\".String,var\"##Base\".Int32}}},T2<:Union{Nothing,OneOf{<:Union{var\"##Base\".String,var\"##Base\".Int32}}}}
             o1::T1
             o2::T2
         end
@@ -706,7 +713,7 @@ end
         """, Options(parametrize_oneofs=true, add_kwarg_constructors=true))
         @assert p.sorted_definitions == ["A", "B"]
         @test generate_struct_str(p.definitions["A"], ctx, remaining=Set{String}(["A", "B"])) == """
-        struct var"##Stub#A"{T1<:Union{Nothing,OneOf{Int32}},T2<:var"##Abstract#B",T3<:Union{Nothing,OneOf{UInt32}}} <: var"##Abstract#A"
+        struct var"##Stub#A"{T1<:Union{Nothing,OneOf{var\"##Base\".Int32}},T2<:var"##Abstract#B",T3<:Union{Nothing,OneOf{var\"##Base\".UInt32}}} <: var"##Abstract#A"
             o1::T1
             b::Union{Nothing,T2}
             o2::T3
@@ -721,7 +728,7 @@ end
         s, p, ctx = translate_simple_proto("message B { optional int32 b = 1; }", Options(always_use_modules=false, common_abstract_type=true))
         @test generate_struct_str(p.definitions["B"], ctx) == """
         struct B <: AbstractProtoBufMessage
-            b::Int32
+            b::var\"##Base\".Int32
         end
         """
     end
@@ -761,7 +768,7 @@ end
         s, p, ctx = translate_simple_proto("message A { oneof o { A a = 1; int32 b = 2; } }", Options(always_use_modules=false, parametrize_oneofs=true, common_abstract_type=true))
         @test contains(s, """
         abstract type var"##Abstract#A" <: AbstractProtoBufMessage end
-        struct A{T1<:Union{Nothing,OneOf{<:Union{var"##Abstract#A",Int32}}}} <: var"##Abstract#A"
+        struct A{T1<:Union{Nothing,OneOf{<:Union{var"##Abstract#A",var\"##Base\".Int32}}}} <: var"##Abstract#A"
             o::T1
         end
         """)
@@ -770,20 +777,20 @@ end
     @testset "OneOf field codegen" begin
         s, p, ctx = translate_simple_proto("message A { oneof a { int32 b = 1; } }", Options(parametrize_oneofs=true))
         @test occursin("""
-        struct A{T1<:Union{Nothing,OneOf{Int32}}}
+        struct A{T1<:Union{Nothing,OneOf{var\"##Base\".Int32}}}
             a::T1
         end""", s)
 
         # Self-referential parametrized OneOf and duplicate variant types
         s, p, ctx = translate_simple_proto("message A { oneof a { int32 b = 1; int32 c = 2; uint32 d = 3; A e = 4; } }", Options(parametrize_oneofs=true))
         @test occursin("""
-        struct A{T1<:Union{Nothing,OneOf{<:Union{Int32,UInt32,var"##Abstract#A"}}}} <: var"##Abstract#A"
+        struct A{T1<:Union{Nothing,OneOf{<:Union{var\"##Base\".Int32,var\"##Base\".UInt32,var"##Abstract#A"}}}} <: var"##Abstract#A"
             a::T1
         end""", s)
 
         s, p, ctx = translate_simple_proto("message A { oneof a { int32 b = 1; int32 c = 2; uint32 d = 3; } }", Options(parametrize_oneofs=true))
         @test generate_struct_str(p.definitions["A"], ctx) == """
-        struct A{T1<:Union{Nothing,OneOf{<:Union{Int32,UInt32}}}}
+        struct A{T1<:Union{Nothing,OneOf{<:Union{var\"##Base\".Int32,var\"##Base\".UInt32}}}}
             a::T1
         end
         """
@@ -791,13 +798,13 @@ end
         s, p, ctx = translate_simple_proto("message A { oneof a { int32 b = 1; int32 c = 2; uint32 d = 3; A e = 4; } }", Options(parametrize_oneofs=false))
         @test occursin("""
         struct A
-            a::Union{Nothing,OneOf{<:Union{Int32,UInt32,A}}}
+            a::Union{Nothing,OneOf{<:Union{var\"##Base\".Int32,var\"##Base\".UInt32,A}}}
         end""", s)
 
         s, p, ctx = translate_simple_proto("message A { oneof a { int32 b = 1; int32 c = 2; uint32 d = 3; } }", Options(parametrize_oneofs=false))
         @test generate_struct_str(p.definitions["A"], ctx) == """
         struct A
-            a::Union{Nothing,OneOf{<:Union{Int32,UInt32}}}
+            a::Union{Nothing,OneOf{<:Union{var\"##Base\".Int32,var\"##Base\".UInt32}}}
         end
         """
 
@@ -811,9 +818,9 @@ end
                 let oneof = x.a, oneof_name = oneof === nothing ? nothing : oneof.name
                     if oneof === nothing;
                     elseif oneof_name === :b
-                        PB.encode(e, 1, oneof[]::Int32)
+                        PB.encode(e, 1, oneof[]::var\"##Base\".Int32)
                     elseif oneof_name === :c
-                        PB.encode(e, 2, oneof[]::Int64, Val{:zigzag})
+                        PB.encode(e, 2, oneof[]::var\"##Base\".Int64, Val{:zigzag})
                     end
                 end
                 return position(e.io) - initpos
@@ -823,9 +830,9 @@ end
                 let oneof = x.a, oneof_name = oneof === nothing ? nothing : oneof.name
                     if oneof === nothing;
                     elseif oneof_name === :b
-                        encoded_size += PB._encoded_size(oneof[]::Int32, 1)
+                        encoded_size += PB._encoded_size(oneof[]::var\"##Base\".Int32, 1)
                     elseif oneof_name === :c
-                        encoded_size += PB._encoded_size(oneof[]::Int64, 2, Val{:zigzag})
+                        encoded_size += PB._encoded_size(oneof[]::var\"##Base\".Int64, 2, Val{:zigzag})
                     end
                 end
                 return encoded_size
@@ -838,24 +845,24 @@ end
         s, p, ctx = translate_simple_proto("message B { oneof a { int32 a = 1; } }", Options(force_required=Dict("main" => Set(["B.a"]))))
         @test occursin("""
         struct B
-            a::OneOf{Int32}
+            a::OneOf{var\"##Base\".Int32}
         end""", s)
 
         s, p, ctx = translate_simple_proto("message B { oneof a { int32 a = 1; uint32 b = 2; } }", Options(force_required=Dict("main" => Set(["B.a"]))))
         @test occursin("""
         struct B
-            a::OneOf{<:Union{Int32,UInt32}}
+            a::OneOf{<:Union{var\"##Base\".Int32,var\"##Base\".UInt32}}
         end""", s)
 
         s, p, ctx = translate_simple_proto("message B { oneof a { int32 a = 1; } }", Options(force_required=Dict("main" => Set(["B.a"])), parametrize_oneofs=true))
         @test occursin("""
-        struct B{T1<:OneOf{Int32}}
+        struct B{T1<:OneOf{var\"##Base\".Int32}}
             a::T1
         end""", s)
 
         s, p, ctx = translate_simple_proto("message B { oneof a { int32 a = 1; uint32 b = 2; } }", Options(force_required=Dict("main" => Set(["B.a"])), parametrize_oneofs=true))
         @test occursin("""
-        struct B{T1<:OneOf{<:Union{Int32,UInt32}}}
+        struct B{T1<:OneOf{<:Union{var\"##Base\".Int32,var\"##Base\".UInt32}}}
             a::T1
         end""", s)
     end
@@ -869,73 +876,73 @@ end
 
     @testset "Basic Types" begin
         s, p, ctx = translate_simple_proto("message A { optional bool a = 1; }")
-        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Bool"
+        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "var\"##Base\".Bool"
         s, p, ctx = translate_simple_proto("message A { optional uint32 a = 1; }")
-        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "UInt32"
+        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "var\"##Base\".UInt32"
         s, p, ctx = translate_simple_proto("message A { optional uint64 a = 1; }")
-        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "UInt64"
+        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "var\"##Base\".UInt64"
         s, p, ctx = translate_simple_proto("message A { optional int32 a = 1; }")
-        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Int32"
+        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "var\"##Base\".Int32"
         s, p, ctx = translate_simple_proto("message A { optional int64 a = 1; }")
-        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Int64"
+        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "var\"##Base\".Int64"
         s, p, ctx = translate_simple_proto("message A { optional sint32 a = 1; }")
-        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Int32"
+        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "var\"##Base\".Int32"
         s, p, ctx = translate_simple_proto("message A { optional sint64 a = 1; }")
-        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Int64"
+        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "var\"##Base\".Int64"
         s, p, ctx = translate_simple_proto("message A { optional fixed32 a = 1; }")
-        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "UInt32"
+        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "var\"##Base\".UInt32"
         s, p, ctx = translate_simple_proto("message A { optional fixed64 a = 1; }")
-        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "UInt64"
+        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "var\"##Base\".UInt64"
         s, p, ctx = translate_simple_proto("message A { optional sfixed32 a = 1; }")
-        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Int32"
+        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "var\"##Base\".Int32"
         s, p, ctx = translate_simple_proto("message A { optional sfixed64 a = 1; }")
-        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Int64"
+        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "var\"##Base\".Int64"
         s, p, ctx = translate_simple_proto("message A { optional float a = 1; }")
-        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Float32"
+        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "var\"##Base\".Float32"
         s, p, ctx = translate_simple_proto("message A { optional double a = 1; }")
-        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Float64"
+        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "var\"##Base\".Float64"
         s, p, ctx = translate_simple_proto("message A { optional string a = 1; }")
-        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "String"
+        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "var\"##Base\".String"
         s, p, ctx = translate_simple_proto("message A { optional bytes a = 1; }")
-        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Vector{UInt8}"
+        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Vector{var\"##Base\".UInt8}"
 
         s, p, ctx = translate_simple_proto("message A { repeated bool a = 1; }")
-        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Vector{Bool}"
+        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Vector{var\"##Base\".Bool}"
         s, p, ctx = translate_simple_proto("message A { repeated uint32 a = 1; }")
-        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Vector{UInt32}"
+        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Vector{var\"##Base\".UInt32}"
         s, p, ctx = translate_simple_proto("message A { repeated uint64 a = 1; }")
-        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Vector{UInt64}"
+        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Vector{var\"##Base\".UInt64}"
         s, p, ctx = translate_simple_proto("message A { repeated int32 a = 1; }")
-        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Vector{Int32}"
+        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Vector{var\"##Base\".Int32}"
         s, p, ctx = translate_simple_proto("message A { repeated int64 a = 1; }")
-        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Vector{Int64}"
+        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Vector{var\"##Base\".Int64}"
         s, p, ctx = translate_simple_proto("message A { repeated sint32 a = 1; }")
-        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Vector{Int32}"
+        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Vector{var\"##Base\".Int32}"
         s, p, ctx = translate_simple_proto("message A { repeated sint64 a = 1; }")
-        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Vector{Int64}"
+        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Vector{var\"##Base\".Int64}"
         s, p, ctx = translate_simple_proto("message A { repeated fixed32 a = 1; }")
-        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Vector{UInt32}"
+        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Vector{var\"##Base\".UInt32}"
         s, p, ctx = translate_simple_proto("message A { repeated fixed64 a = 1; }")
-        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Vector{UInt64}"
+        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Vector{var\"##Base\".UInt64}"
         s, p, ctx = translate_simple_proto("message A { repeated sfixed32 a = 1; }")
-        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Vector{Int32}"
+        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Vector{var\"##Base\".Int32}"
         s, p, ctx = translate_simple_proto("message A { repeated sfixed64 a = 1; }")
-        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Vector{Int64}"
+        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Vector{var\"##Base\".Int64}"
         s, p, ctx = translate_simple_proto("message A { repeated float a = 1; }")
-        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Vector{Float32}"
+        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Vector{var\"##Base\".Float32}"
         s, p, ctx = translate_simple_proto("message A { repeated double a = 1; }")
-        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Vector{Float64}"
+        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Vector{var\"##Base\".Float64}"
         s, p, ctx = translate_simple_proto("message A { repeated string a = 1; }")
-        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Vector{String}"
+        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Vector{var\"##Base\".String}"
         s, p, ctx = translate_simple_proto("message A { repeated bytes a = 1; }")
-        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Vector{Vector{UInt8}}"
+        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Vector{Vector{var\"##Base\".UInt8}}"
 
         s, p, ctx = translate_simple_proto("message A { map<string,sint32> a = 1; }")
-        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Dict{String,Int32}"
+        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Dict{var\"##Base\".String,var\"##Base\".Int32}"
         s, p, ctx = translate_simple_proto("message A { map<string,A> a = 1; }")
-        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Dict{String,A}"
+        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Dict{var\"##Base\".String,A}"
         s, p, ctx = translate_simple_proto("message A { oneof a { int32 b = 1; int32 c = 2; uint32 d = 3; A e = 4; } }")
-        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "OneOf{Union{Int32,UInt32,A}}"
+        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "OneOf{Union{var\"##Base\".Int32,var\"##Base\".UInt32,A}}"
         s, p, ctx = translate_simple_proto("message A { repeated A a = 1; }")
         @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Vector{A}"
         s, p, ctx = translate_simple_proto("message B { repeated A a = 1; } message A { repeated B b = 1; }")
@@ -943,60 +950,60 @@ end
         s, p, ctx = translate_simple_proto("message B { oneof o { int32 b = 1; int32 c = 2; uint32 d = 3; A e = 4; } } message A { repeated B b = 1; }", Options(parametrize_oneofs=true))
         @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Vector{<:B}"
         s, p, ctx = translate_simple_proto("message B { repeated A a = 1; } message A { map<string,B> a = 1; }")
-        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Dict{String,B}"
+        @test CodeGenerators.jl_typename(p.definitions["A"].fields[1], ctx) == "Dict{var\"##Base\".String,B}"
     end
 
     @testset "Default values" begin
         s, p, ctx = translate_simple_proto("message A { optional bool a = 1; }")
         @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "false"
         s, p, ctx = translate_simple_proto("message A { optional uint32 a = 1; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "zero(UInt32)"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "zero(var\"##Base\".UInt32)"
         s, p, ctx = translate_simple_proto("message A { optional uint64 a = 1; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "zero(UInt64)"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "zero(var\"##Base\".UInt64)"
         s, p, ctx = translate_simple_proto("message A { optional int32 a = 1; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "zero(Int32)"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "zero(var\"##Base\".Int32)"
         s, p, ctx = translate_simple_proto("message A { optional int64 a = 1; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "zero(Int64)"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "zero(var\"##Base\".Int64)"
         s, p, ctx = translate_simple_proto("message A { optional sint32 a = 1; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "zero(Int32)"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "zero(var\"##Base\".Int32)"
         s, p, ctx = translate_simple_proto("message A { optional sint64 a = 1; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "zero(Int64)"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "zero(var\"##Base\".Int64)"
         s, p, ctx = translate_simple_proto("message A { optional fixed32 a = 1; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "zero(UInt32)"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "zero(var\"##Base\".UInt32)"
         s, p, ctx = translate_simple_proto("message A { optional fixed64 a = 1; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "zero(UInt64)"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "zero(var\"##Base\".UInt64)"
         s, p, ctx = translate_simple_proto("message A { optional sfixed32 a = 1; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "zero(Int32)"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "zero(var\"##Base\".Int32)"
         s, p, ctx = translate_simple_proto("message A { optional sfixed64 a = 1; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "zero(Int64)"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "zero(var\"##Base\".Int64)"
 
         s, p, ctx = translate_simple_proto("message A { optional float a = 1; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "zero(Float32)"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "zero(var\"##Base\".Float32)"
         # Test that we compare floats with triple equals to always serialize negative zero
         @test contains(s, """
         function PB.encode(e::PB.AbstractProtoEncoder, x::A)
             initpos = position(e.io)
-            x.a !== zero(Float32) && PB.encode(e, 1, x.a)
+            x.a !== zero(var\"##Base\".Float32) && PB.encode(e, 1, x.a)
             return position(e.io) - initpos
         end
         function PB._encoded_size(x::A)
             encoded_size = 0
-            x.a !== zero(Float32) && (encoded_size += PB._encoded_size(x.a, 1))
+            x.a !== zero(var\"##Base\".Float32) && (encoded_size += PB._encoded_size(x.a, 1))
             return encoded_size
         end
         """)
         s, p, ctx = translate_simple_proto("message A { optional double a = 1; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "zero(Float64)"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "zero(var\"##Base\".Float64)"
         # Test that we compare floats with triple equals to always serialize negative zero
         @test contains(s, """
         function PB.encode(e::PB.AbstractProtoEncoder, x::A)
             initpos = position(e.io)
-            x.a !== zero(Float64) && PB.encode(e, 1, x.a)
+            x.a !== zero(var\"##Base\".Float64) && PB.encode(e, 1, x.a)
             return position(e.io) - initpos
         end
         function PB._encoded_size(x::A)
             encoded_size = 0
-            x.a !== zero(Float64) && (encoded_size += PB._encoded_size(x.a, 1))
+            x.a !== zero(var\"##Base\".Float64) && (encoded_size += PB._encoded_size(x.a, 1))
             return encoded_size
         end
         """)
@@ -1022,9 +1029,9 @@ end
             """)
             @test contains(s, """
             struct A
-                req_int::Int32
-                opt_int::Int32
-                rep_int::Vector{Int32}
+                req_int::var\"##Base\".Int32
+                opt_int::var\"##Base\".Int32
+                rep_int::Vector{var\"##Base\".Int32}
                 opt_msg::Union{Nothing,B}
                 req_msg::B
                 rep_msg::Vector{B}
@@ -1034,7 +1041,7 @@ end
             function PB.encode(e::PB.AbstractProtoEncoder, x::A)
                 initpos = position(e.io)
                 PB.encode(e, 1, x.req_int)
-                x.opt_int != zero(Int32) && PB.encode(e, 2, x.opt_int)
+                x.opt_int != zero(var\"##Base\".Int32) && PB.encode(e, 2, x.opt_int)
                 !isempty(x.rep_int) && PB.encode(e, 3, x.rep_int)
                 !isnothing(x.opt_msg) && PB.encode(e, 4, x.opt_msg)
                 PB.encode(e, 5, x.req_msg)
@@ -1044,7 +1051,7 @@ end
             function PB._encoded_size(x::A)
                 encoded_size = 0
                 encoded_size += PB._encoded_size(x.req_int, 1)
-                x.opt_int != zero(Int32) && (encoded_size += PB._encoded_size(x.opt_int, 2))
+                x.opt_int != zero(var\"##Base\".Int32) && (encoded_size += PB._encoded_size(x.opt_int, 2))
                 !isempty(x.rep_int) && (encoded_size += PB._encoded_size(x.rep_int, 3))
                 !isnothing(x.opt_msg) && (encoded_size += PB._encoded_size(x.opt_msg, 4))
                 encoded_size += PB._encoded_size(x.req_msg, 5)
@@ -1067,9 +1074,9 @@ end
             """)
             @test contains(s, """
             struct A
-                def_int::Int32
-                opt_int::Int32
-                rep_int::Vector{Int32}
+                def_int::var\"##Base\".Int32
+                opt_int::var\"##Base\".Int32
+                rep_int::Vector{var\"##Base\".Int32}
                 def_msg::Union{Nothing,B}
                 opt_msg::Union{Nothing,B}
                 rep_msg::Vector{B}
@@ -1078,8 +1085,8 @@ end
             @test contains(s, """
             function PB.encode(e::PB.AbstractProtoEncoder, x::A)
                 initpos = position(e.io)
-                x.def_int != zero(Int32) && PB.encode(e, 1, x.def_int)
-                x.opt_int != zero(Int32) && PB.encode(e, 2, x.opt_int)
+                x.def_int != zero(var\"##Base\".Int32) && PB.encode(e, 1, x.def_int)
+                x.opt_int != zero(var\"##Base\".Int32) && PB.encode(e, 2, x.opt_int)
                 !isempty(x.rep_int) && PB.encode(e, 3, x.rep_int)
                 !isnothing(x.def_msg) && PB.encode(e, 4, x.def_msg)
                 !isnothing(x.opt_msg) && PB.encode(e, 5, x.opt_msg)
@@ -1088,8 +1095,8 @@ end
             end
             function PB._encoded_size(x::A)
                 encoded_size = 0
-                x.def_int != zero(Int32) && (encoded_size += PB._encoded_size(x.def_int, 1))
-                x.opt_int != zero(Int32) && (encoded_size += PB._encoded_size(x.opt_int, 2))
+                x.def_int != zero(var\"##Base\".Int32) && (encoded_size += PB._encoded_size(x.def_int, 1))
+                x.opt_int != zero(var\"##Base\".Int32) && (encoded_size += PB._encoded_size(x.opt_int, 2))
                 !isempty(x.rep_int) && (encoded_size += PB._encoded_size(x.rep_int, 3))
                 !isnothing(x.def_msg) && (encoded_size += PB._encoded_size(x.def_msg, 4))
                 !isnothing(x.opt_msg) && (encoded_size += PB._encoded_size(x.opt_msg, 5))
@@ -1102,72 +1109,72 @@ end
         s, p, ctx = translate_simple_proto("message A { optional string a = 1; }")
         @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "\"\""
         s, p, ctx = translate_simple_proto("message A { optional bytes a = 1; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "UInt8[]"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "var\"##Base\".UInt8[]"
 
         s, p, ctx = translate_simple_proto("message A { optional bool a = 1 [default=true]; }")
         @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "true"
         s, p, ctx = translate_simple_proto("message A { optional uint32 a = 1 [default=1]; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "UInt32(0x00000001)"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "var\"##Base\".UInt32(0x00000001)"
         s, p, ctx = translate_simple_proto("message A { optional uint64 a = 1 [default=1]; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "UInt64(0x0000000000000001)"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "var\"##Base\".UInt64(0x0000000000000001)"
         s, p, ctx = translate_simple_proto("message A { optional int32 a = 1 [default=1]; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Int32(1)"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "var\"##Base\".Int32(1)"
         s, p, ctx = translate_simple_proto("message A { optional int64 a = 1 [default=1]; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Int64(1)"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "var\"##Base\".Int64(1)"
         s, p, ctx = translate_simple_proto("message A { optional sint32 a = 1 [default=1]; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Int32(1)"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "var\"##Base\".Int32(1)"
         s, p, ctx = translate_simple_proto("message A { optional sint64 a = 1 [default=1]; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Int64(1)"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "var\"##Base\".Int64(1)"
         s, p, ctx = translate_simple_proto("message A { optional fixed32 a = 1 [default=1]; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "UInt32(0x00000001)"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "var\"##Base\".UInt32(0x00000001)"
         s, p, ctx = translate_simple_proto("message A { optional fixed64 a = 1 [default=1]; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "UInt64(0x0000000000000001)"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "var\"##Base\".UInt64(0x0000000000000001)"
         s, p, ctx = translate_simple_proto("message A { optional sfixed32 a = 1 [default=1]; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Int32(1)"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "var\"##Base\".Int32(1)"
         s, p, ctx = translate_simple_proto("message A { optional sfixed64 a = 1 [default=1]; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Int64(1)"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "var\"##Base\".Int64(1)"
         s, p, ctx = translate_simple_proto("message A { optional float a = 1 [default=1.0]; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Float32(1.0)"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "var\"##Base\".Float32(1.0)"
         s, p, ctx = translate_simple_proto("message A { optional double a = 1  [default=1.0]; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Float64(1.0)"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "var\"##Base\".Float64(1.0)"
         s, p, ctx = translate_simple_proto("message A { optional string a = 1 [default=\"1\"]; }")
         @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "\"1\""
         s, p, ctx = translate_simple_proto("message A { optional bytes a = 1 [default=\"1\"]; }")
         @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "b\"1\""
 
         s, p, ctx = translate_simple_proto("message A { repeated bool a = 1; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Vector{Bool}()"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Vector{var\"##Base\".Bool}()"
         s, p, ctx = translate_simple_proto("message A { repeated uint32 a = 1; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Vector{UInt32}()"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Vector{var\"##Base\".UInt32}()"
         s, p, ctx = translate_simple_proto("message A { repeated uint64 a = 1; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Vector{UInt64}()"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Vector{var\"##Base\".UInt64}()"
         s, p, ctx = translate_simple_proto("message A { repeated int32 a = 1; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Vector{Int32}()"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Vector{var\"##Base\".Int32}()"
         s, p, ctx = translate_simple_proto("message A { repeated int64 a = 1; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Vector{Int64}()"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Vector{var\"##Base\".Int64}()"
         s, p, ctx = translate_simple_proto("message A { repeated sint32 a = 1; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Vector{Int32}()"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Vector{var\"##Base\".Int32}()"
         s, p, ctx = translate_simple_proto("message A { repeated sint64 a = 1; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Vector{Int64}()"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Vector{var\"##Base\".Int64}()"
         s, p, ctx = translate_simple_proto("message A { repeated fixed32 a = 1; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Vector{UInt32}()"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Vector{var\"##Base\".UInt32}()"
         s, p, ctx = translate_simple_proto("message A { repeated fixed64 a = 1; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Vector{UInt64}()"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Vector{var\"##Base\".UInt64}()"
         s, p, ctx = translate_simple_proto("message A { repeated sfixed32 a = 1; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Vector{Int32}()"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Vector{var\"##Base\".Int32}()"
         s, p, ctx = translate_simple_proto("message A { repeated sfixed64 a = 1; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Vector{Int64}()"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Vector{var\"##Base\".Int64}()"
         s, p, ctx = translate_simple_proto("message A { repeated float a = 1; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Vector{Float32}()"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Vector{var\"##Base\".Float32}()"
         s, p, ctx = translate_simple_proto("message A { repeated double a = 1; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Vector{Float64}()"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Vector{var\"##Base\".Float64}()"
         s, p, ctx = translate_simple_proto("message A { repeated string a = 1; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Vector{String}()"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Vector{var\"##Base\".String}()"
         s, p, ctx = translate_simple_proto("message A { repeated bytes a = 1; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Vector{Vector{UInt8}}()"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Vector{Vector{var\"##Base\".UInt8}}()"
 
         s, p, ctx = translate_simple_proto("message A { map<string,sint32> a = 1; }")
-        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Dict{String,Int32}()"
+        @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "Dict{var\"##Base\".String,var\"##Base\".Int32}()"
         s, p, ctx = translate_simple_proto("message A { oneof a { int32 b = 1; } }")
         @test CodeGenerators.jl_default_value(p.definitions["A"].fields[1], ctx) == "nothing"
         s, p, ctx = translate_simple_proto("message A { repeated A a = 1; }")
@@ -1180,100 +1187,100 @@ end
         s, p, ctx = translate_simple_proto("message A { optional bool a = 1; }")
         @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "false"
         s, p, ctx = translate_simple_proto("message A { optional uint32 a = 1; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "zero(UInt32)"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "zero(var\"##Base\".UInt32)"
         s, p, ctx = translate_simple_proto("message A { optional uint64 a = 1; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "zero(UInt64)"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "zero(var\"##Base\".UInt64)"
         s, p, ctx = translate_simple_proto("message A { optional int32 a = 1; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "zero(Int32)"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "zero(var\"##Base\".Int32)"
         s, p, ctx = translate_simple_proto("message A { optional int64 a = 1; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "zero(Int64)"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "zero(var\"##Base\".Int64)"
         s, p, ctx = translate_simple_proto("message A { optional sint32 a = 1; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "zero(Int32)"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "zero(var\"##Base\".Int32)"
         s, p, ctx = translate_simple_proto("message A { optional sint64 a = 1; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "zero(Int64)"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "zero(var\"##Base\".Int64)"
         s, p, ctx = translate_simple_proto("message A { optional fixed32 a = 1; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "zero(UInt32)"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "zero(var\"##Base\".UInt32)"
         s, p, ctx = translate_simple_proto("message A { optional fixed64 a = 1; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "zero(UInt64)"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "zero(var\"##Base\".UInt64)"
         s, p, ctx = translate_simple_proto("message A { optional sfixed32 a = 1; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "zero(Int32)"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "zero(var\"##Base\".Int32)"
         s, p, ctx = translate_simple_proto("message A { optional sfixed64 a = 1; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "zero(Int64)"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "zero(var\"##Base\".Int64)"
         s, p, ctx = translate_simple_proto("message A { optional float a = 1; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "zero(Float32)"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "zero(var\"##Base\".Float32)"
         s, p, ctx = translate_simple_proto("message A { optional double a = 1; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "zero(Float64)"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "zero(var\"##Base\".Float64)"
         s, p, ctx = translate_simple_proto("message A { optional string a = 1; }")
         @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "\"\""
         s, p, ctx = translate_simple_proto("message A { optional bytes a = 1; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "UInt8[]"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "var\"##Base\".UInt8[]"
 
         s, p, ctx = translate_simple_proto("message A { optional bool a = 1 [default=true]; }")
         @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "true"
         s, p, ctx = translate_simple_proto("message A { optional uint32 a = 1 [default=1]; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "UInt32(0x00000001)"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "var\"##Base\".UInt32(0x00000001)"
         s, p, ctx = translate_simple_proto("message A { optional uint64 a = 1 [default=1]; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "UInt64(0x0000000000000001)"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "var\"##Base\".UInt64(0x0000000000000001)"
         s, p, ctx = translate_simple_proto("message A { optional int32 a = 1 [default=1]; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "Int32(1)"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "var\"##Base\".Int32(1)"
         s, p, ctx = translate_simple_proto("message A { optional int64 a = 1 [default=1]; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "Int64(1)"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "var\"##Base\".Int64(1)"
         s, p, ctx = translate_simple_proto("message A { optional sint32 a = 1 [default=1]; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "Int32(1)"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "var\"##Base\".Int32(1)"
         s, p, ctx = translate_simple_proto("message A { optional sint64 a = 1 [default=1]; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "Int64(1)"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "var\"##Base\".Int64(1)"
         s, p, ctx = translate_simple_proto("message A { optional fixed32 a = 1 [default=1]; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "UInt32(0x00000001)"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "var\"##Base\".UInt32(0x00000001)"
         s, p, ctx = translate_simple_proto("message A { optional fixed64 a = 1 [default=1]; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "UInt64(0x0000000000000001)"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "var\"##Base\".UInt64(0x0000000000000001)"
         s, p, ctx = translate_simple_proto("message A { optional sfixed32 a = 1 [default=1]; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "Int32(1)"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "var\"##Base\".Int32(1)"
         s, p, ctx = translate_simple_proto("message A { optional sfixed64 a = 1 [default=1]; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "Int64(1)"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "var\"##Base\".Int64(1)"
         s, p, ctx = translate_simple_proto("message A { optional float a = 1 [default=1.0]; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "Float32(1.0)"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "var\"##Base\".Float32(1.0)"
         s, p, ctx = translate_simple_proto("message A { optional double a = 1  [default=1.0]; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "Float64(1.0)"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "var\"##Base\".Float64(1.0)"
         s, p, ctx = translate_simple_proto("message A { optional string a = 1 [default=\"1\"]; }")
         @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "\"1\""
         s, p, ctx = translate_simple_proto("message A { optional bytes a = 1 [default=\"1\"]; }")
         @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "b\"1\""
 
         s, p, ctx = translate_simple_proto("message A { repeated bool a = 1; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "PB.BufferedVector{Bool}()"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "PB.BufferedVector{var\"##Base\".Bool}()"
         s, p, ctx = translate_simple_proto("message A { repeated uint32 a = 1; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "PB.BufferedVector{UInt32}()"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "PB.BufferedVector{var\"##Base\".UInt32}()"
         s, p, ctx = translate_simple_proto("message A { repeated uint64 a = 1; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "PB.BufferedVector{UInt64}()"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "PB.BufferedVector{var\"##Base\".UInt64}()"
         s, p, ctx = translate_simple_proto("message A { repeated int32 a = 1; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "PB.BufferedVector{Int32}()"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "PB.BufferedVector{var\"##Base\".Int32}()"
         s, p, ctx = translate_simple_proto("message A { repeated int64 a = 1; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "PB.BufferedVector{Int64}()"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "PB.BufferedVector{var\"##Base\".Int64}()"
         s, p, ctx = translate_simple_proto("message A { repeated sint32 a = 1; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "PB.BufferedVector{Int32}()"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "PB.BufferedVector{var\"##Base\".Int32}()"
         s, p, ctx = translate_simple_proto("message A { repeated sint64 a = 1; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "PB.BufferedVector{Int64}()"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "PB.BufferedVector{var\"##Base\".Int64}()"
         s, p, ctx = translate_simple_proto("message A { repeated fixed32 a = 1; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "PB.BufferedVector{UInt32}()"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "PB.BufferedVector{var\"##Base\".UInt32}()"
         s, p, ctx = translate_simple_proto("message A { repeated fixed64 a = 1; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "PB.BufferedVector{UInt64}()"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "PB.BufferedVector{var\"##Base\".UInt64}()"
         s, p, ctx = translate_simple_proto("message A { repeated sfixed32 a = 1; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "PB.BufferedVector{Int32}()"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "PB.BufferedVector{var\"##Base\".Int32}()"
         s, p, ctx = translate_simple_proto("message A { repeated sfixed64 a = 1; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "PB.BufferedVector{Int64}()"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "PB.BufferedVector{var\"##Base\".Int64}()"
         s, p, ctx = translate_simple_proto("message A { repeated float a = 1; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "PB.BufferedVector{Float32}()"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "PB.BufferedVector{var\"##Base\".Float32}()"
         s, p, ctx = translate_simple_proto("message A { repeated double a = 1; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "PB.BufferedVector{Float64}()"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "PB.BufferedVector{var\"##Base\".Float64}()"
         s, p, ctx = translate_simple_proto("message A { repeated string a = 1; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "PB.BufferedVector{String}()"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "PB.BufferedVector{var\"##Base\".String}()"
         s, p, ctx = translate_simple_proto("message A { repeated bytes a = 1; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "PB.BufferedVector{Vector{UInt8}}()"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "PB.BufferedVector{Vector{var\"##Base\".UInt8}}()"
 
         s, p, ctx = translate_simple_proto("message A { repeated A a = 1; }")
         @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "PB.BufferedVector{A}()"
         s, p, ctx = translate_simple_proto("message A { map<string,sint32> a = 1; }")
-        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "Dict{String,Int32}()"
+        @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "Dict{var\"##Base\".String,var\"##Base\".Int32}()"
         s, p, ctx = translate_simple_proto("message A { oneof a { int32 b = 1; } }")
         @test CodeGenerators.jl_init_value(p.definitions["A"].fields[1], ctx) == "nothing"
         s, p, ctx = translate_simple_proto("message A { optional group Aa = 1 { optional int32 b = 1; } }")
@@ -1304,19 +1311,19 @@ end
 
         @testset "metadata_methods are generated when needed" begin
             s, p, ctx = translate_simple_proto("syntax = \"proto3\"; message A { reserved \"b\"; reserved 2; extensions 4 to max; A a = 1; oneof o { sfixed32 s = 3 [default = -1]; }}", Options(add_kwarg_constructors=true))
-            @test strify(CodeGenerators.maybe_generate_reserved_fields_method,          p.definitions["A"])      == "PB.reserved_fields(::Type{A}) = (names = [\"b\"], numbers = Union{Int,UnitRange{Int}}[2])\n"
-            @test strify(CodeGenerators.maybe_generate_extendable_field_numbers_method, p.definitions["A"])      == "PB.extendable_field_numbers(::Type{A}) = Union{Int,UnitRange{Int}}[4:536870911]\n"
-            @test strify(CodeGenerators.maybe_generate_default_values_method,           p.definitions["A"], ctx) == "PB.default_values(::Type{A}) = (;a = nothing, s = Int32(-1))\n"
-            @test strify(CodeGenerators.maybe_generate_oneof_field_types_method,        p.definitions["A"], ctx) == "PB.oneof_field_types(::Type{A}) = (;\n    o = (;s=Int32),\n)\n"
+            @test strify(CodeGenerators.maybe_generate_reserved_fields_method,          p.definitions["A"])      == "PB.reserved_fields(::Type{A}) = (names = [\"b\"], numbers = Union{var\"##Base\".Int,var\"##Base\".UnitRange{var\"##Base\".Int}}[2])\n"
+            @test strify(CodeGenerators.maybe_generate_extendable_field_numbers_method, p.definitions["A"])      == "PB.extendable_field_numbers(::Type{A}) = Union{var\"##Base\".Int,var\"##Base\".UnitRange{var\"##Base\".Int}}[4:536870911]\n"
+            @test strify(CodeGenerators.maybe_generate_default_values_method,           p.definitions["A"], ctx) == "PB.default_values(::Type{A}) = (;a = nothing, s = var\"##Base\".Int32(-1))\n"
+            @test strify(CodeGenerators.maybe_generate_oneof_field_types_method,        p.definitions["A"], ctx) == "PB.oneof_field_types(::Type{A}) = (;\n    o = (;s=var\"##Base\".Int32),\n)\n"
             @test strify(CodeGenerators.maybe_generate_field_numbers_method,            p.definitions["A"])      == "PB.field_numbers(::Type{A}) = (;a = 1, s = 3)\n"
             @test strify(CodeGenerators.maybe_generate_kwarg_constructor_method,        p.definitions["A"], ctx) == "A(;a = nothing, o = nothing) = A(a, o)\n"
         end
 
         @testset "integer and bytes literals in default values" begin
             function default_a(field)
-                s, p, ctx = translate_simple_proto("syntax = \"proto2\"; message A { $field }")
-                str = strify(CodeGenerators.maybe_generate_default_values_method, p.definitions["A"], ctx)
-                return eval(Meta.parse(split(str, " = ", limit=2)[2])).a
+                s, _, _ = translate_simple_proto("syntax = \"proto2\"; message A { $field }")
+                mod = Core.eval(Module(gensym()), Meta.parse(s)).main_pb
+                return Base.invokelatest(m -> ProtoBuf.default_values(m.A).a, mod)
             end
             @test default_a("optional int32 a = 1 [default = 017];") === Int32(15)
             @test default_a("optional sint64 a = 1 [default = -017];") === Int64(-15)
@@ -1330,14 +1337,14 @@ end
 
         @testset "deprecated message: depwarn in kwarg constructor" begin
             s, p, ctx = translate_simple_proto("syntax = \"proto3\"; message A { option deprecated = true; int32 x = 1; }", Options(add_kwarg_constructors=true))
-            @test strify(CodeGenerators.maybe_generate_kwarg_constructor_method, p.definitions["A"], ctx) == "function A(;x = zero(Int32))\n    Base.depwarn(\"`A` is deprecated.\", nameof(A))\n    return A(x)\nend\n"
+            @test strify(CodeGenerators.maybe_generate_kwarg_constructor_method, p.definitions["A"], ctx) == "function A(;x = zero(var\"##Base\".Int32))\n    var\"##Base\".depwarn(\"`A` is deprecated.\", nameof(A))\n    return A(x)\nend\n"
             @test strify(CodeGenerators.maybe_generate_deprecation,              p.definitions["A"], ctx) == ""
         end
 
         @testset "deprecated message: module-scope depwarn when kwarg constructor is disabled" begin
             s, p, ctx = translate_simple_proto("syntax = \"proto3\"; message A { option deprecated = true; int32 x = 1; }", Options(add_kwarg_constructors=false))
             @test strify(CodeGenerators.maybe_generate_kwarg_constructor_method, p.definitions["A"], ctx) == ""
-            @test strify(CodeGenerators.maybe_generate_deprecation,              p.definitions["A"], ctx) == "Base.depwarn(\"`A` is deprecated.\", nameof(A))\n"
+            @test strify(CodeGenerators.maybe_generate_deprecation,              p.definitions["A"], ctx) == "var\"##Base\".depwarn(\"`A` is deprecated.\", nameof(A))\n"
         end
 
         @testset "reserved fields are available for enums" begin
@@ -1347,7 +1354,7 @@ end
                 reserved "FOO", "BAR";
              }
             """)
-            @test strify(CodeGenerators.maybe_generate_reserved_fields_method, p.definitions["Foo"]) =="PB.reserved_fields(::Type{Foo.T}) = (names = [\"FOO\", \"BAR\"], numbers = Union{Int,UnitRange{Int}}[2, 15, 9:11, 40:536870911])\n"
+            @test strify(CodeGenerators.maybe_generate_reserved_fields_method, p.definitions["Foo"]) =="PB.reserved_fields(::Type{Foo.T}) = (names = [\"FOO\", \"BAR\"], numbers = Union{var\"##Base\".Int,var\"##Base\".UnitRange{var\"##Base\".Int}}[2, 15, 9:11, 40:536870911])\n"
         end
     end
 
@@ -1374,14 +1381,15 @@ end
         """)
         @test contains(s, strip("""
         import ProtoBuf as PB
+        import Base as var"##Base"
         using ProtoBuf: OneOf
         using ProtoBuf.EnumX: @enumx
         export A
         struct A end
-        function PB.decode(d::PB.AbstractProtoDecoder, ::Type{<:A}, _endpos::Int=0, _group::Bool=false)
+        function PB.decode(d::PB.AbstractProtoDecoder, ::Type{<:A}, _endpos::var\"##Base\".Int=0, _group::var\"##Base\".Bool=false)
             while !PB.message_done(d, _endpos, _group)
                 field_number, wire_type = PB.decode_tag(d)
-                Base.skip(d, wire_type)
+                var\"##Base\".skip(d, wire_type)
             end
             return A()
         end
@@ -1395,6 +1403,48 @@ end
         end
         end # module
         """))
+    end
+
+    @testset "Message and enum names do not shadow Julia scalar types" begin
+        s, _, _ = translate_simple_proto("""
+        syntax = "proto3";
+        message Bool { bool value = 1; }
+        message String { string value = 1; }
+        message Int32 { sint32 value = 1; reserved 2; }
+        enum UInt32 { OFF = 0; ON = 1; }
+        message Envelope {
+            Bool flag = 1;
+            String text = 2;
+            Int32 count = 3;
+            UInt32 state = 4;
+            fixed32 id = 5;
+        }
+        """)
+        mod = Core.eval(Module(gensym()), Meta.parse(s)).main_pb
+        Base.invokelatest(mod) do mod
+            @test all(name -> name in names(mod), (:Bool, :String, :Int32, :UInt32))
+            msg = mod.Envelope(mod.Bool(true), mod.String("ok"), mod.Int32(-7), mod.UInt32.ON, UInt32(42))
+            io = IOBuffer()
+            @test ProtoBuf.encode(ProtoBuf.ProtoEncoder(io), msg) == ProtoBuf._encoded_size(msg)
+            decoded = ProtoBuf.decode(ProtoBuf.ProtoDecoder(seekstart(io)), mod.Envelope)
+            @test ProtoBuf.reserved_fields(mod.Int32).names isa Vector{String}
+            @test decoded.flag.value === true
+            @test decoded.text.value == "ok"
+            @test decoded.count.value === Int32(-7)
+            @test decoded.state === mod.UInt32.ON
+            @test decoded.id === UInt32(42)
+        end
+    end
+
+    @testset "Keyword arguments do not shadow scalar defaults" begin
+        s, _, _ = translate_simple_proto("""
+        syntax = "proto3";
+        message Thing { string PB = 1; int32 v = 2; }
+        """, Options(add_kwarg_constructors=true))
+        mod = Core.eval(Module(gensym()), Meta.parse(s)).main_pb
+        Base.invokelatest(mod) do mod
+            @test mod.Thing(PB="foo").v === Int32(0)
+        end
     end
 
     @testset "Fields named like names the generated decode method uses round-trip" begin

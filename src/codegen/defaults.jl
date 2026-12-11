@@ -71,7 +71,7 @@ end
 function jl_type_default_value(f::FieldType{BytesType}, ::Context)
     out = get(f.options, "default", nothing)
     # The lexer escapes `$` for Julia string literals, but `b"..."` doesn't interpolate and rejects `\$`.
-    return isnothing(out) ? "UInt8[]" : "b$(replace(out, "\\\$" => "\$"))"
+    return isnothing(out) ? "$BASE_MODULE.UInt8[]" : "b$(replace(out, "\\\$" => "\$"))"
 end
 function jl_type_default_value(f::FieldType{MapType}, ctx::Context)
     return "Dict{$(jl_typename(f.type.keytype, ctx)),$(jl_typename(f.type.valuetype, ctx))}()"
