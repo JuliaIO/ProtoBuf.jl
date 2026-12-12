@@ -87,6 +87,41 @@ end
         @test p.definitions["A"].fields[1].type isa Parsers.UInt32Type
     end
 
+    @testset "Integer literals in field numbers and ranges" begin
+        _, p, _ = translate_simple_proto("""
+            syntax = "proto2";
+            message Signal {
+                optional int32 foo = 011;
+                optional int32 bar = 0XA;
+                reserved 013 to 0XC;
+                extensions 015 to 0xf, 021 to max;
+                optional group Child = 020 { optional bool enabled = 1; }
+            }
+            """)
+        msg = p.definitions["Signal"]
+        @test [f.number for f in msg.fields] == [9, 10, 16]
+        @test msg.reserved_nums == [11:12]
+        @test msg.extensions == [13:15, 17:536870911]
+        @test_throws ErrorException translate_simple_proto("message A { optional int32 f = -01; }")
+        @test_throws ErrorException translate_simple_proto("message A { optional int32 f = 0X4A38; }") # 19000
+        @test_throws ErrorException translate_simple_proto("message A { reserved -1; }")
+    end
+
+    @testset "Signed integer literals in enums" begin
+        _, p, _ = translate_simple_proto("""
+            syntax = "proto3";
+            enum Code {
+                IDLE = 0;
+                LOW = -010;
+                HIGH = -0X9;
+                reserved -0x10 to -014, 015 to max;
+            }
+            """)
+        code = p.definitions["Code"]
+        @test code.element_values == [0, -8, -9]
+        @test code.reserved_nums == [-16:-12, 13:2147483647]
+    end
+
     @testset "Single enum proto file" begin
         s, p, ctx = translate_simple_proto("enum A { a = 0; }")
 

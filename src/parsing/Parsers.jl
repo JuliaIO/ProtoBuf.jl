@@ -103,23 +103,22 @@ function accept_batch(ps, f)
     return ok
 end
 
-function parse_integer_value(ps)
-    nk, nnk = dpeekkind(ps)
-    if nk == Tokens.DEC_INT_LIT
-        return parse(Int, val(readtoken(ps)))
-    elseif nk == Tokens.HEX_INT_LIT
-        return parse(Int, val(readtoken(ps))[3:end]; base=16)
-    elseif nk == Tokens.OCT_INT_LIT
-        return parse(Int, val(readtoken(ps)); base=8)
-    elseif nk == Tokens.PLUS && nnk == Tokens.DEC_INT_LIT
-        readtoken(ps)
-        parse(Int, val(readtoken(ps)))
-    elseif nk == Tokens.MINUS && nnk == Tokens.DEC_INT_LIT
-        readtoken(ps)
-        parse(Int, string("-", val(readtoken(ps))))
+function parse_integer_value(ps; signed=false)
+    negative = signed && accept(ps, Tokens.MINUS)
+    signed && !negative && accept(ps, Tokens.PLUS)
+    t = peektoken(ps)
+    base, digits = if kind(t) == Tokens.DEC_INT_LIT
+        10, val(t)
+    elseif kind(t) == Tokens.OCT_INT_LIT
+        8, val(t)
+    elseif kind(t) == Tokens.HEX_INT_LIT
+        16, val(t)[3:end]
     else
-        error("Encountered invalid token sequence while parsing integer value: $(dpeektoken(ps))")
+        ps.errored = true
+        error("Expected an integer literal at $(t.startpos), found $(kind(t))")
     end
+    readtoken(ps)
+    return parse(Int, negative ? "-" * digits : digits; base)
 end
 
 include("proto_types.jl")

@@ -1354,7 +1354,7 @@ end
                 reserved "FOO", "BAR";
              }
             """)
-            @test strify(CodeGenerators.maybe_generate_reserved_fields_method, p.definitions["Foo"]) =="PB.reserved_fields(::Type{Foo.T}) = (names = [\"FOO\", \"BAR\"], numbers = Union{var\"##Base\".Int,var\"##Base\".UnitRange{var\"##Base\".Int}}[2, 15, 9:11, 40:536870911])\n"
+            @test strify(CodeGenerators.maybe_generate_reserved_fields_method, p.definitions["Foo"]) =="PB.reserved_fields(::Type{Foo.T}) = (names = [\"FOO\", \"BAR\"], numbers = Union{var\"##Base\".Int,var\"##Base\".UnitRange{var\"##Base\".Int}}[2, 15, 9:11, 40:2147483647])\n"
         end
     end
 

@@ -149,7 +149,7 @@ function parse_field(ps::ParserState, labelable::Bool=true)
     labelable && ps.is_proto3 && label == REQUIRED && (ps.errored = true) && error("Field `$(name)` has a `required` label which is not supported in proto3 syntax.")
     labelable && !ps.is_proto3 && label == DEFAULT && (ps.errored = true) && error("Field `$(name)` is missing a label (`required`, `optional` or `repeated`), this is not supported in proto2 syntax.")
     expectnext(ps, Tokens.EQ)
-    number = parse(Int, val(expectnext(ps, kind -> (kind == Tokens.DEC_INT_LIT || kind == Tokens.HEX_INT_LIT))))
+    number = parse_integer_value(ps)
     if !(1 <= number <= MAX_FIELD_NUMBER) || (19000 <= number <= 19999)
         ps.errored = true
         error("Invalid field number $number for field $name")
@@ -179,34 +179,30 @@ function parse_group(ps, definitions=Dict{String,Union{MessageType, EnumType, Se
     labelable && !ps.is_proto3 && label == DEFAULT && (ps.errored = true) && error("Group field `$(name)` is missing a label (`required`, `optional` or `repeated`), this is not supported in proto2 syntax.")
     !isuppercase(first(name)) && error("Group fields must start with a capital letter, got $name")
     expectnext(ps, Tokens.EQ)
-    number = parse(Int, val(expectnext(ps, Tokens.DEC_INT_LIT)))
+    number = parse_integer_value(ps)
     message = _parse_message_body(ps, name, definitions, name_prefix)
     return GroupType(label, message.name, lowercase_first(name), message, number)
 end
 
+function _parse_number_or_range(ps::ParserState; is_enum=false)
+    first = parse_integer_value(ps; signed=is_enum)
+    accept(ps, Tokens.TO) || return first
+    last = if accept(ps, Tokens.MAX)
+        # Enum values are signed 32-bit integers. Field numbers use only 29 bits.
+        is_enum ? Int(typemax(Int32)) : MAX_FIELD_NUMBER
+    else
+        parse_integer_value(ps; signed=is_enum)
+    end
+    return first:last
+end
+
 # We consumed RESERVED
-function _parse_reserved_statement!(ps::ParserState, nums, names)
+function _parse_reserved_statement!(ps::ParserState, nums, names; is_enum=false)
     while true
-        if accept(ps, Tokens.DEC_INT_LIT)
-            num = parse(Int, val(token(ps)))
-            if accept(ps, Tokens.TO)
-                if peekkind(ps) == Tokens.DEC_INT_LIT
-                    num_end = parse(Int, val(readtoken(ps)))
-                elseif accept(ps, Tokens.MAX)
-                    num_end = MAX_FIELD_NUMBER
-                else
-                    ps.errored = true
-                    error("Unexpected token in `reserved` statement: $(peektoken(ps))")
-                end
-                push!(nums, num:num_end)
-            else
-                push!(nums, num)
-            end
-        elseif accept(ps, Tokens.STRING_LIT)
+        if accept(ps, Tokens.STRING_LIT)
             push!(names, val(token(ps))[2:end-1])
         else
-            ps.errored = true
-            error("Unexpected token in `reserved` statement: $(peektoken(ps))")
+            push!(nums, _parse_number_or_range(ps; is_enum))
         end
         accept(ps, Tokens.COMMA) || break
     end
@@ -215,19 +211,9 @@ end
 
 # We consumed EXTENSIONS
 function _parse_extensions_statement!(ps::ParserState, extensions)
-    num = parse(Int, val(expectnext(ps, Tokens.DEC_INT_LIT)))
-    if accept(ps, Tokens.TO)
-        if peekkind(ps) == Tokens.DEC_INT_LIT
-            num_end = parse(Int, val(readtoken(ps)))
-        elseif accept(ps, Tokens.MAX)
-            num_end = MAX_FIELD_NUMBER
-        else
-            ps.errored = true
-            error("Unexpected token in `extensions` statement: $(peektoken(ps))")
-        end
-        push!(extensions, num:num_end)
-    else
-        push!(extensions, num)
+    while true
+        push!(extensions, _parse_number_or_range(ps))
+        accept(ps, Tokens.COMMA) || break
     end
     expectnext(ps, Tokens.SEMICOLON)
 end
@@ -287,13 +273,13 @@ function parse_enum_type(ps::ParserState, name_prefix="")
             element_name = val(token(ps))
             push!(element_names, Symbol(element_name))
             expectnext(ps, Tokens.EQ)
-            push!(element_values, parse_integer_value(ps))
+            push!(element_values, parse_integer_value(ps; signed=true))
             if accept(ps, Tokens.LBRACKET)
                 parse_field_options!(ps, get!(field_options, element_name, Dict{String,Union{String,Dict{String}}}()))
             end
             expectnext(ps, Tokens.SEMICOLON)
         elseif accept(ps, Tokens.RESERVED)
-            _parse_reserved_statement!(ps, reserved_nums, reserved_names)
+            _parse_reserved_statement!(ps, reserved_nums, reserved_names; is_enum=true)
         else
             expectnext(ps, Tokens.RBRACE)
             break
