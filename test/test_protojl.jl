@@ -397,3 +397,44 @@ end
     end
 end
 end # module
+
+module TestRecursiveFieldConstructors
+using Test
+using Aqua
+using ProtoBuf
+
+@testset "Constructors for optional forward references" begin
+    for parametrize_oneofs in (false, true)
+        mktempdir() do dir
+            file = "cycle$(parametrize_oneofs)"
+            write(joinpath(dir, file * ".proto"), """
+                syntax = "proto3";
+                message A { B b = 1; oneof detail { int32 label = 2; } }
+                message B { A a = 1; }
+                message Collection { repeated Element children = 1; Element favorite = 2; }
+                message Element { Collection owner = 1; oneof detail { string name = 2; } }
+                """)
+            protojl(file * ".proto", dir, dir; parametrize_oneofs)
+            m = include(joinpath(dir, file * "_pb.jl"))
+            Base.invokelatest(m) do m
+                Aqua.test_unbound_args(m)
+                stub = Base.typename(m.A).wrapper
+                @test stub(nothing, nothing) isa m.A
+                value = stub(m.B(nothing), OneOf(:label, Int32(3)))
+                @test value isa m.A
+                io = IOBuffer()
+                ProtoBuf.encode(ProtoEncoder(io), value)
+                decoded = ProtoBuf.decode(ProtoDecoder(seekstart(io)), m.A)
+                @test decoded.b.a === nothing
+                @test decoded.detail[] === Int32(3)
+
+                child = m.Element(nothing, OneOf(:name, "child"))
+                children = [child]
+                items = Base.typename(m.Collection).wrapper(children, nothing)
+                @test typeof(items).parameters[1] === typeof(child)
+                @test items.children === children
+            end
+        end
+    end
+end
+end # module
