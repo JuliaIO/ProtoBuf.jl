@@ -59,7 +59,7 @@ function expect(ps, k::Tokens.Kind)
     t = token(ps)
     if kind(ps) != k
         ps.errored = true
-        throw(error("Found $(t) (value: `$(val(t))`), expected $(k) at $(t.startpos)"))
+        error(lazy"Found $(t) (value: `$(val(t))`), expected $(k) at $(t.startpos)")
     end
     return token(ps)
 end
@@ -68,7 +68,7 @@ function expectnext(ps, k::Tokens.Kind)
     t = peektoken(ps)
     if kind(t) != k
         ps.errored = true
-        throw(error("Found $(t) (value: `$(val(t))`), expected $(k) at $(t.startpos)"))
+        error(lazy"Found $(t) (value: `$(val(t))`), expected $(k) at $(t.startpos)")
     end
     return readtoken(ps)
 end
@@ -77,7 +77,7 @@ function expectnext(ps, f::Function)
     t = peektoken(ps)
     if !f(kind(t))
         ps.errored = true
-        throw(error("Found $(t) (value: `$(val(t))`), expected one of $(kind(t)) at $(t.startpos)"))
+        error(lazy"Found $(t) (value: `$(val(t))`), expected one of $(kind(t)) at $(t.startpos)")
     end
     return readtoken(ps)
 end
@@ -115,7 +115,7 @@ function parse_integer_value(ps; signed=false)
         16, val(t)[3:end]
     else
         ps.errored = true
-        error("Expected an integer literal at $(t.startpos), found $(kind(t))")
+        error(lazy"Expected an integer literal at $(t.startpos), found $(kind(t))")
     end
     readtoken(ps)
     return parse(Int, negative ? "-" * digits : digits; base)

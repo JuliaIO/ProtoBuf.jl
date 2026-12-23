@@ -199,6 +199,10 @@ end
     return nothing
 end
 
+@noinline function _decode_pos_error(@nospecialize(T), endpos, pos)
+    throw(AssertionError(lazy"$(T) decode: expected position $(endpos), got $(pos)"))
+end
+
 # This method handles messages decoded as OneOf / repeated. We expect `decode(d, T)`
 # to be generated / provided by the user. We do this so that we can conditionally
 # eat the length varint (which is not present when decoding a toplevel message).
@@ -214,7 +218,8 @@ function decode(d::AbstractProtoDecoder, ::Type{Ref{T}}) where {T}
         _warn_old_decode_method()
         out = decode(LengthDelimitedProtoDecoder(get_stream(d), endpos), T)
     end
-    @assert position(io) == endpos "$(T) decode: expected position $(endpos), got $(position(io))"
+    pos = position(io)
+    pos == endpos || _decode_pos_error(T, endpos, pos)
     return out
 end
 

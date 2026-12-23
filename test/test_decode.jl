@@ -378,6 +378,34 @@ end
         roundtripped = PB.decode(PB.ProtoDecoder(seekstart(io)), OlderVersion.TestInner)
         @test roundtripped == msg
     end
+
+    @testset "decode Ref{T} position mismatch and show invalidations" begin
+        # Minimal type whose decode consumes fewer bytes than the length prefix
+        @eval struct _ShortDecodeMsg end
+        @eval PB.decode(::PB.AbstractProtoDecoder, ::Type{<:_ShortDecodeMsg}, _endpos::Int=0, _group::Bool=false) = _ShortDecodeMsg()
+        @test PB.decode(PB.ProtoDecoder(IOBuffer(UInt8[0x00])), Ref{_ShortDecodeMsg}) === _ShortDecodeMsg()
+        err = try
+            PB.decode(PB.ProtoDecoder(IOBuffer(UInt8[0x02, 0x00, 0x00])), Ref{_ShortDecodeMsg})
+            nothing
+        catch e
+            e
+        end
+        @test err isa AssertionError
+        @test occursin("_ShortDecodeMsg decode: expected position 3, got 1", string(err.msg))
+
+        # Defining a late Base.show(::IO, ::Type) must not invalidate ProtoBuf.Codecs.decode(::ProtoDecoder, ::Type{Ref{T}})
+        invs = ccall(:jl_debug_method_invalidation, Any, (Cint,), 1)
+        @eval struct _LateShowInvalidationTestType end
+        @eval Base.show(io::IO, ::Type{_LateShowInvalidationTestType}) = print(io, "_LateShowInvalidationTestType")
+        ccall(:jl_debug_method_invalidation, Any, (Cint,), 0)
+        decode_invs = [
+            x for x in invs if x isa Core.MethodInstance &&
+                x.def isa Method && x.def.module === PB.Codecs &&
+                x.def.name === :decode &&
+                x.specTypes <: Tuple{typeof(PB.decode), PB.ProtoDecoder{IOBuffer, typeof(eof)}, Type{Ref{_ShortDecodeMsg}}}
+        ]
+        @test isempty(decode_invs)
+    end
 end
 end # module
 
