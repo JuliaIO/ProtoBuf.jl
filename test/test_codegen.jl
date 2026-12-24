@@ -252,6 +252,8 @@ end
         @test generate_struct_str(p.definitions["A"], ctx, remaining=Set{String}(["B", "A"])) == """
         struct var"##Stub#A"{T1<:var"##Abstract#B"} <: var"##Abstract#A"
             b::Union{Nothing,T1}
+            var"##Stub#A"{T1}(x1) where {T1} = new{T1}(x1)
+            var"##Stub#A"(x1) = (@__MODULE__).A(x1)
         end
         const A = var"##Stub#A"{var"##Stub#B"}
         """
@@ -273,6 +275,8 @@ end
         @test generate_struct_str(p.definitions["A"], ctx, remaining=Set{String}(["B", "A"])) == """
         struct var"##Stub#A"{T1<:var"##Abstract#B"} <: var"##Abstract#A"
             b::Union{Nothing,T1}
+            var"##Stub#A"{T1}(x1) where {T1} = new{T1}(x1)
+            var"##Stub#A"(x1) = (@__MODULE__).A(x1)
         end
         const A = var"##Stub#A"{var"##Stub#B"}
         """
@@ -294,6 +298,8 @@ end
         @test generate_struct_str(p.definitions["A"], ctx, remaining=Set{String}(["B", "A"])) == """
         struct var"##Stub#A"{T1<:var"##Abstract#B"} <: var"##Abstract#A"
             b::Union{Nothing,T1}
+            var"##Stub#A"{T1}(x1) where {T1} = new{T1}(x1)
+            var"##Stub#A"(x1) = (@__MODULE__).A(x1)
         end
         const A = var"##Stub#A"{var"##Stub#B"}
         """
@@ -315,6 +321,8 @@ end
         @test generate_struct_str(p.definitions["A"], ctx, remaining=Set{String}(["B", "A"])) == """
         struct var"##Stub#A"{T1<:var"##Abstract#B"} <: var"##Abstract#A"
             b::Union{Nothing,T1}
+            var"##Stub#A"{T1}(x1) where {T1} = new{T1}(x1)
+            var"##Stub#A"(x1) = (@__MODULE__).A(x1)
         end
         const A = var"##Stub#A"{var"##Stub#B"}
         """
@@ -336,6 +344,8 @@ end
         @test generate_struct_str(p.definitions["A"], ctx, remaining=Set{String}(["B", "A"])) == """
         struct var"##Stub#A"{T1<:var"##Abstract#B"} <: var"##Abstract#A"
             b::Union{Nothing,T1}
+            var"##Stub#A"{T1}(x1) where {T1} = new{T1}(x1)
+            var"##Stub#A"(x1) = (@__MODULE__).A(x1)
         end
         const A = var"##Stub#A"{var"##Stub#B"}
         """
@@ -358,6 +368,8 @@ end
         @test generate_struct_str(p.definitions["A"], ctx, remaining=Set{String}(["B.G", "B", "A"])) == """
         struct var"##Stub#A"{T1<:var"##Abstract#B"} <: var"##Abstract#A"
             b::Union{Nothing,T1}
+            var"##Stub#A"{T1}(x1) where {T1} = new{T1}(x1)
+            var"##Stub#A"(x1) = (@__MODULE__).A(x1)
         end
         const A = var"##Stub#A"{var"##Stub#B"}
         """
@@ -367,6 +379,8 @@ end
         @test generate_struct_str(p.definitions["B.G"], ctx, remaining=Set{String}(["B.G", "B"])) == """
         struct var"##Stub#B.G"{T1<:var"##Abstract#B"} <: var"##Abstract#B.G"
             a::Union{Nothing,var"##Stub#A"{T1}}
+            var"##Stub#B.G"{T1}(x1) where {T1} = new{T1}(x1)
+            var"##Stub#B.G"(x1) = (@__MODULE__).var"B.G"(x1)
         end
         const var"B.G" = var"##Stub#B.G"{var"##Stub#B"}
         """
@@ -389,6 +403,8 @@ end
         @test generate_struct_str(p.definitions["A"], ctx, remaining=Set{String}(["B", "A"])) == """
         struct var"##Stub#A"{T1<:var"##Abstract#B"} <: var"##Abstract#A"
             b::Union{Nothing,T1}
+            var"##Stub#A"{T1}(x1) where {T1} = new{T1}(x1)
+            var"##Stub#A"(x1) = (@__MODULE__).A(x1)
         end
         const A = var"##Stub#A"{var"##Stub#B"}
         """
@@ -419,6 +435,8 @@ end
             a::Union{Nothing,var"##Stub#A"{T1}}
             b::Union{Nothing,var"##Stub#B"{var"##Stub#A"{T1}}}
             c::Union{Nothing,T1}
+            var"##Stub#A"{T1}(x1, x2, x3) where {T1} = new{T1}(x1, x2, x3)
+            var"##Stub#A"(x1, x2, x3) = (@__MODULE__).A(x1, x2, x3)
         end
         const A = var"##Stub#A"{var"##Stub#C"}
         """
@@ -506,6 +524,8 @@ end
         @test generate_struct_str(p.definitions["A"], ctx, remaining=Set{String}(["A", "C"])) == """
         struct var"##Stub#A"{T1<:var"##Abstract#C"} <: var"##Abstract#A"
             o::Union{Nothing,OneOf{<:Union{var"##Stub#B"{var"##Stub#A"{T1}},T1}}}
+            var"##Stub#A"{T1}(x1) where {T1} = new{T1}(x1)
+            var"##Stub#A"(x1) = (@__MODULE__).A(x1)
         end
         const A = var"##Stub#A"{var"##Stub#C"}
         """
@@ -717,6 +737,8 @@ end
             o1::T1
             b::Union{Nothing,T2}
             o2::T3
+            var"##Stub#A"{T1,T2,T3}(x1, x2, x3) where {T1,T2,T3} = new{T1,T2,T3}(x1, x2, x3)
+            var"##Stub#A"(x1, x2, x3) = (@__MODULE__).A(x1, x2, x3)
         end
         const A = var"##Stub#A"{<:Union{Nothing,<:OneOf},var"##Stub#B",<:Union{Nothing,<:OneOf}}
         """
@@ -739,6 +761,8 @@ end
         @test generate_struct_str(p.definitions["A"], ctx, remaining=Set{String}(["B", "A"])) == """
         struct var"##Stub#A"{T1<:var"##Abstract#B"} <: var"##Abstract#A"
             b::Union{Nothing,T1}
+            var"##Stub#A"{T1}(x1) where {T1} = new{T1}(x1)
+            var"##Stub#A"(x1) = (@__MODULE__).A(x1)
         end
         const A = var"##Stub#A"{var"##Stub#B"}
         """
