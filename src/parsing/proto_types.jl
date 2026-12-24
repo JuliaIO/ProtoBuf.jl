@@ -129,7 +129,7 @@ function unsafe_name(ps)
         return val(readtoken(ps))
     else
         ps.errored = true
-        error("Invalid name token $(peektoken(ps))")
+        error(lazy"Invalid name token $(peektoken(ps))")
     end
 end
 
@@ -411,7 +411,7 @@ function parse_service_type(ps::ParserState)
             push!(rpcs, parse_rpc_type(ps))
         else
             ps.errored = true
-            error("Unexpected token while parsing service definition: $(peektoken(ps))")
+            error(lazy"Unexpected token while parsing service definition: $(peektoken(ps))")
         end
     end
 
@@ -451,7 +451,7 @@ function parse_type(ps::ParserState)
     elseif nk == Tokens.BYTES    readtoken(ps); return BytesType()
     else
         ps.errored = true
-        error("Unsupported type token $(peektoken(ps)) ($(nk))")
+        error(lazy"Unsupported type token $(peektoken(ps)) ($(nk))")
     end
 end
 
