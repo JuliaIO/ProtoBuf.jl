@@ -269,6 +269,22 @@ end
             test_encode_struct(TestStruct(PB.OneOf(:var"#struct", TestInner(2))), 3, [0x08, 0x02], Val{:group})
             test_encode_struct(TestStruct(PB.OneOf(:var"#struct", TestInner(2, TestInner(3)))), 3, [0x08, 0x02, 0x12, 0x02, 0x08, 0x03], Val{:group})
         end
+
+        @testset "group tags and encoded sizes" begin
+            x = TestStruct(PB.OneOf(:enum, TestEnum.C))
+            for (number, bytes) in (
+                (5, [0x2b, 0x10, 0x02, 0x2c]),
+                (100, [0xa3, 0x06, 0x10, 0x02, 0xa4, 0x06]),
+                (536870911, [0xfb, 0xff, 0xff, 0xff, 0x0f, 0x10, 0x02, 0xfc, 0xff, 0xff, 0xff, 0x0f]),
+            )
+                for (value, expected) in ((x, bytes), ([x, x], [bytes; bytes]), (TestStruct[], UInt8[]))
+                    e = ProtoEncoder(IOBuffer())
+                    encode(e, number, value, Val{:group})
+                    @test take!(e.io) == expected
+                    @test _encoded_size(value, number, Val{:group}) == length(expected)
+                end
+            end
+        end
     end
 
     @testset "varint" begin

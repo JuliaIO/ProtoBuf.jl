@@ -2,6 +2,7 @@ function decode_tag(d::AbstractProtoDecoder)
     b = vbyte_decode(get_stream(d), UInt32)
     field_number = b >> 3
     wire_type = WireType(b & 0x07)
+    wire_type == END_GROUP && error("Unexpected END_GROUP for field $field_number")
     return field_number, wire_type
 end
 
@@ -40,9 +41,9 @@ function _decode_map_entry!(d::AbstractProtoDecoder, buffer::Dict{K,V}, ::Type{K
     val = nothing
     while position(io) < pair_end_pos
         field_number, wire_type = decode_tag(d)
-        if field_number == 1
+        if field_number == 1 && wire_type != START_GROUP
             key = _decode_map_part(d, K, KE)
-        elseif field_number == 2
+        elseif field_number == 2 && wire_type != START_GROUP
             v = _decode_map_part(d, V, VE)
             # The value usually comes last. Storing it here keeps it out of the
             # Union{Nothing,V} variable, which would allocate for message values.
@@ -52,7 +53,7 @@ function _decode_map_entry!(d::AbstractProtoDecoder, buffer::Dict{K,V}, ::Type{K
             end
             val = v
         else
-            skip(d, wire_type)
+            skip(d, wire_type, field_number)
         end
     end
     @assert position(io) == pair_end_pos
@@ -228,18 +229,18 @@ function decode!(d::AbstractProtoDecoder, buffer::BufferedVector{T}) where {T}
     return nothing
 end
 
-function decode(d::AbstractProtoDecoder, ::Type{Ref{T}}, ::Type{Val{:group}}) where {T}
+function decode(d::AbstractProtoDecoder, ::Type{Ref{T}}, ::Type{Val{:group}}, field_number::Int=0) where {T}
     if hasmethod(decode, Tuple{AbstractProtoDecoder, Type{T}, Int, Bool})
-        out = decode(d, T, 0, true)
+        out = decode(d, T, field_number, true)
     else
         _warn_old_decode_method()
-        out = decode(GroupProtoDecoder(get_stream(d)), T)
+        out = decode(GroupProtoDecoder(get_stream(d), field_number), T)
     end
     return out
 end
 
-function decode!(d::AbstractProtoDecoder, buffer::BufferedVector{T}, ::Type{Val{:group}}) where {T}
-    buffer[] = decode(d, Ref{T}, Val{:group})
+function decode!(d::AbstractProtoDecoder, buffer::BufferedVector{T}, ::Type{Val{:group}}, field_number::Int=0) where {T}
+    buffer[] = decode(d, Ref{T}, Val{:group}, field_number)
     return nothing
 end
 
@@ -269,21 +270,21 @@ function decode!(d::AbstractProtoDecoder, buffer::Base.RefValue{T}) where {T}
     return nothing
 end
 
-function decode!(d::AbstractProtoDecoder, buffer::Base.RefValue{S}, ::Type{Val{:group}}) where {S>:Nothing}
+function decode!(d::AbstractProtoDecoder, buffer::Base.RefValue{S}, ::Type{Val{:group}}, field_number::Int=0) where {S>:Nothing}
     T = Core.Compiler.typesubtract(S, Nothing, 2)
     if !isnothing(buffer[])
-        buffer[] = _merge_structs(getindex(buffer)::T, decode(d, Ref{T}, Val{:group}))
+        buffer[] = _merge_structs(getindex(buffer)::T, decode(d, Ref{T}, Val{:group}, field_number))
     else
-        buffer[] = decode(d, Ref{T}, Val{:group})
+        buffer[] = decode(d, Ref{T}, Val{:group}, field_number)
     end
     return nothing
 end
 
-function decode!(d::AbstractProtoDecoder, buffer::Base.RefValue{T}, ::Type{Val{:group}}) where {T}
+function decode!(d::AbstractProtoDecoder, buffer::Base.RefValue{T}, ::Type{Val{:group}}, field_number::Int=0) where {T}
     if _was_written(buffer)
-        buffer[] = _merge_structs(buffer[], decode(d, Ref{T}, Val{:group}))
+        buffer[] = _merge_structs(buffer[], decode(d, Ref{T}, Val{:group}, field_number))
     else
-        buffer[] = decode(d, Ref{T}, Val{:group})
+        buffer[] = decode(d, Ref{T}, Val{:group}, field_number)
     end
     return nothing
 end
@@ -345,7 +346,7 @@ function _skip_bytes(io::IO, n::Integer)
     return nothing
 end
 
-@inline function Base.skip(d::AbstractProtoDecoder, wire_type::WireType)
+@inline function Base.skip(d::AbstractProtoDecoder, wire_type::WireType, field_number::Integer=0)
     io = get_stream(d)
     if wire_type == VARINT
         vbyte_decode(io, UInt64)
@@ -355,13 +356,13 @@ end
         bytelen = vbyte_decode(io, UInt32)
         _skip_bytes(io, bytelen)
     elseif wire_type == START_GROUP
-        while peek(io) != UInt8(END_GROUP)
-            skip(d, decode_tag(d)[2])
+        while !_consume_end_group(io, field_number)
+            number, wire = decode_tag(d)
+            skip(d, wire, number)
         end
-        skip(io, 1)
     elseif wire_type == FIXED32
         _skip_bytes(io, 4)
-    else wire_type == END_GROUP
+    else
         error("Encountered END_GROUP wiretype while skipping")
     end
     return nothing

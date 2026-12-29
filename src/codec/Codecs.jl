@@ -12,17 +12,27 @@ mutable struct ProtoDecoder{I<:IO,F<:Function} <: AbstractProtoDecoder
     const io::I
     const message_done::F
 end
-function message_done(d::AbstractProtoDecoder, endpos::Int, group::Bool)
-    io = get_stream(d)
-    if group
-        done = peek(io) == UInt8(END_GROUP)
-        done && skip(io, 1)
-    else
-        done = d.message_done(io) || (endpos > 0 && position(io) >= endpos)
-    end
-    return done
-end
 ProtoDecoder(io::IO) = ProtoDecoder(io, eof)
+
+# The generated decoder passes a byte offset for a length-delimited message and
+# the opening field number for a group. Older callers pass 0 for all groups.
+function message_done(d::AbstractProtoDecoder, limit::Int, group::Bool)
+    io = get_stream(d)
+    group && return _consume_end_group(io, limit)
+    return d.message_done(io) || (limit > 0 && position(io) >= limit)
+end
+
+function _consume_end_group(io::IO, expected::Integer)
+    # The first byte tells us the wire type, but not necessarily the field number.
+    first_byte = peek(io)
+    first_byte & 0x07 == UInt8(END_GROUP) || return false
+    field = vbyte_decode(io, UInt64) >> 3
+    # Earlier ProtoBuf.jl writers closed every group with a bare 0x04.
+    if field != expected && expected != 0 && first_byte != UInt8(END_GROUP)
+        error("Expected END_GROUP for field $expected, got field $field")
+    end
+    return true
+end
 
 struct ProtoEncoder{I<:IO} <: AbstractProtoEncoder
     io::I
@@ -58,7 +68,7 @@ include("encode.jl")
 export encode, decode
 
 
-# Backwards compatibility with old older decode methods
+# Backwards compatibility with older decode methods
 
 message_done(d::ProtoDecoder) = d.message_done(d.io)
 struct LengthDelimitedProtoDecoder{I<:IO} <: AbstractProtoDecoder
@@ -69,11 +79,8 @@ message_done(d::LengthDelimitedProtoDecoder) = d.endpos == position(d.io)
 
 struct GroupProtoDecoder{I<:IO} <: AbstractProtoDecoder
     io::I
+    field_number::Int
 end
-function message_done(d::GroupProtoDecoder)
-    done = peek(d.io) == UInt8(END_GROUP)
-    done && skip(d.io, 1)
-    return done
-end
+message_done(d::GroupProtoDecoder) = _consume_end_group(d.io, d.field_number)
 
 end # module

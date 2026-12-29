@@ -1389,7 +1389,7 @@ end
         function PB.decode(d::PB.AbstractProtoDecoder, ::Type{<:A}, _endpos::var\"##Base\".Int=0, _group::var\"##Base\".Bool=false)
             while !PB.message_done(d, _endpos, _group)
                 field_number, wire_type = PB.decode_tag(d)
-                var\"##Base\".skip(d, wire_type)
+                var\"##Base\".skip(d, wire_type, field_number)
             end
             return A()
         end
