@@ -39,19 +39,25 @@ function jl_type_decode_expr(f::FieldType{ReferencedType}, ctx::Context)
     return "$(jl_decode_local(f)) = PB.decode(d, $(jl_typename(f.type, ctx)))"
 end
 
+function print_field_condition(io, f, i)
+    # A group and a non-group with the same field number are unknown to each other.
+    op = f isa GroupType ? "==" : "!="
+    println(io, "    " ^ 2, i == 1 ? "if " : "elseif ", "field_number == $(f.number) && wire_type $op PB.Codecs.START_GROUP")
+end
+
 function field_decode_expr(io, f::FieldType, i, ctx::Context)
     if _is_repeated_field(f)
         decode_expr = jl_type_decode_repeated_expr(f, ctx)
     else
         decode_expr = jl_type_decode_expr(f, ctx)
     end
-    println(io, "    " ^ 2, i == 1 ? "if " : "elseif ", "field_number == ", string(f.number))
+    print_field_condition(io, f, i)
     println(io, "    " ^ 3, decode_expr)
     return nothing
 end
 
 jl_type_oneof_decode_expr(f::FieldType, ctx::Context) = "OneOf(:$(jl_fieldname(f)), $(_decode_scalar(f, ctx)))"
-jl_type_oneof_decode_expr(f::GroupType, ctx::Context) = "OneOf(:$(jl_fieldname(f)), PB.decode(d, Ref{$(jl_typename(f.type, ctx))}, Val{:group}))"
+jl_type_oneof_decode_expr(f::GroupType, ctx::Context) = "OneOf(:$(jl_fieldname(f)), PB.decode(d, Ref{$(jl_typename(f.type, ctx))}, Val{:group}, $(f.number)))"
 function jl_type_oneof_decode_expr(f::FieldType{ReferencedType}, ctx::Context)
       _is_message(f.type, ctx) && return "OneOf(:$(jl_fieldname(f)), PB.decode(d, Ref{$(jl_typename(f.type, ctx))}))"
       return "OneOf(:$(jl_fieldname(f)), PB.decode(d, $(jl_typename(f.type, ctx))))"
@@ -59,8 +65,7 @@ end
 function field_decode_expr(io, field::OneOfType, i, ctx::Context)
     field_name = jl_decode_local(field)
     for (j, case) in enumerate(field.fields)
-        j += i
-        println(io, "    " ^ 2, j == 2 ? "if " : "elseif ", "field_number == ", string(case.number))
+        print_field_condition(io, case, i + j - 1)
         println(io, "    " ^ 3, field_name, " = ", jl_type_oneof_decode_expr(case, ctx))
     end
     return nothing
@@ -68,8 +73,8 @@ end
 
 function field_decode_expr(io, field::GroupType, i, ::Context)
     field_name = jl_decode_local(field)
-    println(io, "    " ^ 2, i == 1 ? "if " : "elseif ", "field_number == ", string(field.number))
-    println(io, "    " ^ 3, "PB.decode!(d, ", field_name, ", Val{:group})")
+    print_field_condition(io, field, i)
+    println(io, "    " ^ 3, "PB.decode!(d, ", field_name, ", Val{:group}, $(field.number))")
     return nothing
 end
 
@@ -101,7 +106,7 @@ function generate_decode_method(io, t::MessageType, ctx::Context)
         field_decode_expr(io, field, i, ctx)
     end
     has_fields && println(io, "        else")
-    println(io, "    " ^ (3 - !has_fields), "$BASE_MODULE.skip(d, wire_type)")
+    println(io, "    " ^ (3 - !has_fields), "$BASE_MODULE.skip(d, wire_type, field_number)")
     has_fields && println(io, "        end")
     println(io, "    end")
     print(io, "    return ")

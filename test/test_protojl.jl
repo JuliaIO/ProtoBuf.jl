@@ -113,7 +113,7 @@ using Test
 using ProtoBuf
 using BufferedStreams
 
-function roundtrip_bytes(input)
+function encoded_bytes(input)
     e = ProtoEncoder(IOBuffer())
     encode(e, input)
     return take!(e.io)
@@ -289,20 +289,29 @@ end
         x = decode(ProtoDecoder(IOBuffer(google)), OmniMessage)
         @test x.group == var"OmniMessage.Group"(Int32(42))
         @test x.repeated_group == [var"OmniMessage.Repeated_group"(Int32(43))]
-        e = ProtoEncoder(IOBuffer())
-        encode(e, x)
-        @test take!(e.io) == google
+        @test encoded_bytes(x) == google
         @test ProtoBuf._encoded_size(x) == length(google)
-        @test ProtoBuf._encoded_size(msg) == length(roundtrip_bytes(msg))
+        @test isempty(encoded_bytes(decode(ProtoDecoder(IOBuffer()), OmniMessage)))
+
+        # A stream cannot backpatch the length of an embedded message.
+        mktemp() do _, io
+            encode(ProtoEncoder(io), 1, x)
+            @test read(seekstart(io)) == [0x0a; 0x0c; google]
+        end
 
         # GroupOneof(pick = G(x = 7))
         google = [0x13, 0x18, 0x07, 0x14]
         y = decode(ProtoDecoder(IOBuffer(google)), GroupOneof)
         @test y.pick == OneOf(:g, var"GroupOneof.pick.G"(Int32(7)))
-        e = ProtoEncoder(IOBuffer())
-        encode(e, y)
-        @test take!(e.io) == google
+        @test encoded_bytes(y) == google
         @test ProtoBuf._encoded_size(y) == length(google)
+        @test decode(ProtoDecoder(IOBuffer([0x13, 0x18, 0x07, 0x04])), GroupOneof) == y
+        @test_throws "Expected END_GROUP for field 2" decode(ProtoDecoder(IOBuffer([0x13, 0x18, 0x07, 0x1c])), GroupOneof)
+        @test_throws "Expected END_GROUP for field 82" decode(ProtoDecoder(IOBuffer([0x93, 0x05, 0x9c, 0x05])), OmniMessage)
+        @test_throws "Expected END_GROUP for field 83" decode(ProtoDecoder(IOBuffer([0x9b, 0x05, 0x94, 0x05])), OmniMessage)
+        @test_throws EOFError decode(ProtoDecoder(IOBuffer([0x13, 0x18, 0x07])), GroupOneof)
+        # A different wire type on the same field number is not a group.
+        @test isnothing(decode(ProtoDecoder(IOBuffer([0x10, 0x01])), GroupOneof).pick)
     end
 end
 end

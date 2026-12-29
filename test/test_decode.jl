@@ -226,6 +226,7 @@ end
             @testset "missing value" begin test_decode([0x0a, 0x02, 0x08, 0x01], Dict{Int32,String}(1 => "")) end
             @testset "missing key" begin test_decode([0x0a, 0x03, 0x12, 0x01, 0x61], Dict{Int32,String}(0 => "a")) end
             @testset "empty entry" begin test_decode([0x0a, 0x00], Dict{String,Vector{UInt8}}("" => UInt8[])) end
+            @testset "group with the key field number" begin test_decode([0x0a, 0x07, 0x08, 0x01, 0x0b, 0x0c, 0x12, 0x01, 0x61], Dict{Int32,String}(1 => "a")) end
             @testset "unknown field" begin test_decode([0x0a, 0x07, 0x08, 0x01, 0x18, 0x07, 0x12, 0x01, 0x61], Dict{Int32,String}(1 => "a")) end
             @testset "missing message value" begin test_decode([0x0a, 0x03, 0x0a, 0x01, 0x6b], Dict{String,TestInner}("k" => TestInner(0))) end
             @testset "missing enum value" begin test_decode([0x0a, 0x02, 0x08, 0x01], Dict{Int32,TestEnum.T}(1 => TestEnum.A)) end
@@ -369,10 +370,19 @@ end
         @test decode(d, TestInner) == TestInner(0)
     end
 
-    @testset "skipping groups whose end tag carries the field number" begin
-        # unknown field 9 is a group holding a varint and a nested group 10, then x = 5
-        bytes = [0x4b, 0x08, 0x01, 0x53, 0x08, 0x02, 0x54, 0x4c, 0x08, 0x05]
+    @testset "skipping unknown groups" begin
+        # Field 9 contains a varint and a nested group 100. Field 1 follows it.
+        bytes = [0x4b, 0x08, 0x01, 0xa3, 0x06, 0x08, 0x02, 0xa4, 0x06, 0x4c, 0x08, 0x05]
         @test decode(ProtoDecoder(IOBuffer(bytes)), TestInner) == TestInner(5)
+        @test decode(ProtoDecoder(IOBuffer([0x4b, 0x04, 0x08, 0x05])), TestInner) == TestInner(5)
+        # A group with the same number as x must not be read as an integer.
+        @test decode(ProtoDecoder(IOBuffer([0x08, 0x05, 0x0b, 0x0c])), TestInner) == TestInner(5)
+        @test_throws "Expected END_GROUP for field 9" decode(ProtoDecoder(IOBuffer([0x4b, 0x84, 0x00])), TestInner)
+        @test_throws "Expected END_GROUP for field 9" decode(ProtoDecoder(IOBuffer([0x4b, 0x54])), TestInner)
+        @test_throws "Expected END_GROUP for field 10" decode(ProtoDecoder(IOBuffer([0x4b, 0x53, 0x4c, 0x54])), TestInner)
+        @test_throws "Unexpected END_GROUP" decode(ProtoDecoder(IOBuffer([0x0c, 0x05])), TestInner)
+        @test_throws EOFError decode(ProtoDecoder(IOBuffer([0x4b])), TestInner)
+        @test_throws EOFError decode(ProtoDecoder(IOBuffer([0xa3, 0x06, 0xa4])), TestInner)
     end
 
     @testset "backwards compat" begin

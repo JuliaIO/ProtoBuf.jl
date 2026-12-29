@@ -94,12 +94,12 @@ function PB.decode(d::PB.AbstractProtoDecoder, ::Type{<:MyMessage}, _endpos::var
     b = PB.BufferedVector{var"##Base".String}()
     while !PB.message_done(d, _endpos, _group)
         field_number, wire_type = PB.decode_tag(d)
-        if field_number == 1
+        if field_number == 1 && wire_type != PB.Codecs.START_GROUP
             a = PB.decode(d, var"##Base".Int32, Val{:zigzag})
-        elseif field_number == 2
+        elseif field_number == 2 && wire_type != PB.Codecs.START_GROUP
             PB.decode!(d, b)
         else
-            var"##Base".skip(d, wire_type)
+            var"##Base".skip(d, wire_type, field_number)
         end
     end
     return MyMessage(a, b[])
@@ -119,6 +119,17 @@ function PB._encoded_size(x::MyMessage)
 end
 end # module
 ```
+## Upgrading applications that use proto2 groups
+
+Upgrade readers before writers, including readers that skip unknown groups.
+Group end tags now include the field number, as required by protobuf. Older
+ProtoBuf.jl readers expect a bare `0x04` and cannot read the new tags. Updated
+readers accept both formats.
+
+Run `protojl` again to check that group field numbers match, calculate the
+correct size for messages containing groups, and encode groups inside `oneof`
+fields. Use the updated runtime with the regenerated files.
+
 ## Migrating from earlier versions of ProtoBuf.jl
 
 Below is a list of notable differences that were introduced in 1.0.
