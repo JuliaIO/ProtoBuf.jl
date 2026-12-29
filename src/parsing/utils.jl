@@ -40,7 +40,7 @@ function reference_type(def, t::ReferencedType)
     isa(def, EnumType)    ? ENUM    :
     isa(def, ServiceType) ? SERVICE :
     isa(def, RPCType)     ? RPC     :
-    throw(error("Referenced type `$(t.name)` has unsupported type $(typeof(def))"))
+    error(lazy"Referenced type `$(t.name)` has unsupported type $(typeof(def))")
 end
 
 _postprocess_reference!(type, rctx::AbstractResolvingContext, namespace) = nothing

@@ -51,6 +51,11 @@ const JULIA_RESERVED_KEYWORDS = Set{String}([
     "while",
 ])
 
+# Messages and enums can shadow scalar names like String and Bool. A package
+# named Base or a keyword argument named PB can shadow a module qualifier too.
+# Use an alias that cannot be written as a protobuf identifier.
+const BASE_MODULE = "var\"##Base\""
+
 _get_name(t::AbstractProtoType) = t.name
 
 safename(t::AbstractProtoType) = _safename(_get_name(t))

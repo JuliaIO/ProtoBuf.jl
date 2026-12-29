@@ -373,3 +373,55 @@ end
         @test length(findall("sub_A_pb.jl", filestr)) == 1
     end
 end 
+module TestNonPackageImports
+using Test
+using ProtoBuf
+
+# Protos without a `package` statement are generated as sibling modules, and the importing
+# module has to be able to load the generated code.
+function roundtrip(m)
+    Main, Sub = m.Main, m.sub_pb.Sub
+    io = IOBuffer()
+    ProtoBuf.encode(ProtoEncoder(io), Main(Sub(5)))
+    return ProtoBuf.decode(ProtoDecoder(IOBuffer(take!(io))), Main) == Main(Sub(5))
+end
+
+@testset "Proto without package imports another proto without package" begin
+    mktempdir() do dir
+        indir = joinpath(dir, "in")
+        outdir = joinpath(dir, "out")
+        mkpath(indir)
+        mkpath(outdir)
+        write(joinpath(indir, "sub.proto"), "syntax = \"proto3\";\nmessage Sub { int64 x = 1; }\n")
+        write(joinpath(indir, "main.proto"), "syntax = \"proto3\";\nimport \"sub.proto\";\nmessage Main { Sub s = 1; }\n")
+        protojl(["main.proto", "sub.proto"], indir, outdir)
+        m = include(joinpath(outdir, "main_pb.jl"))
+        @test Base.invokelatest(roundtrip, m)
+    end
+end
+
+@testset "Imported package named Base coexists with scalar fields" begin
+    mktempdir() do dir
+        write(joinpath(dir, "types.proto"), """
+            syntax = "proto3";
+            package Base;
+            message String { int32 x = 1; }
+            """)
+        write(joinpath(dir, "wrapper.proto"), """
+            syntax = "proto3";
+            import "types.proto";
+            message Wrapper { Base.String item = 1; string plain = 2; }
+            """)
+        protojl("wrapper.proto", dir, dir)
+        m = include(joinpath(dir, "wrapper_pb.jl"))
+        Base.invokelatest(m) do m
+            msg = m.Wrapper(m.Base.String(2), "plain")
+            io = IOBuffer()
+            ProtoBuf.encode(ProtoEncoder(io), msg)
+            decoded = ProtoBuf.decode(ProtoDecoder(seekstart(io)), m.Wrapper)
+            @test decoded.item.x === Int32(2)
+            @test decoded.plain == "plain"
+        end
+    end
+end
+end # module

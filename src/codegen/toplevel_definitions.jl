@@ -224,7 +224,8 @@ function translate(io, rp::ResolvedProtoFile, file_map::Dict{String,ResolvedProt
             if !is_namespaced(dependency)
                 # if the dependency is also not namespaced, we can just include it
                 println(io, "include(", _include_stmt_format(proto_script_name(dependency)), ")")
-                options.always_use_modules && println(io, "import $(replace(proto_script_name(dependency), ".jl" => ""))")
+                # the include defines the dependency's module inside this one, so import it relatively
+                options.always_use_modules && println(io, "import .$(replace(proto_script_name(dependency), ".jl" => ""))")
             else
                 # otherwise we need to import it trough a module
                 import_pkg_name = namespaced_top_import(dependency)
@@ -234,6 +235,7 @@ function translate(io, rp::ResolvedProtoFile, file_map::Dict{String,ResolvedProt
         end
     end # Otherwise all includes will happen in the enclosing module
     println(io, "import ProtoBuf as PB")
+    println(io, "import Base as ", BASE_MODULE)
 
     # Allow for doing things like "import gRPCClient" or "import gRPCServer" exactly one time per file
     map(h->import_cb(h, io, ctx, p.definitions), values(_external_codegen_handlers))

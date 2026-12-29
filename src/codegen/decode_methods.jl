@@ -2,13 +2,13 @@ _decoding_val_type(t::AbstractProtoType) = ""
 _decoding_val_type(t::AbstractProtoFixedType) = ":fixed"
 _decoding_val_type(t::T) where {T<:Union{SInt32Type,SInt64Type}} = ":zigzag"
 
-jl_type_decode_expr(f::FieldType{<:AbstractProtoType}, ctx::Context) = "$(jl_decode_local(f)) = PB.decode(d, $(jl_typename(f.type, ctx)))"
-jl_type_decode_expr(f::FieldType{SFixed32Type}, ::Context) = "$(jl_decode_local(f)) = PB.decode(d, Int32, Val{:fixed})"
-jl_type_decode_expr(f::FieldType{SFixed64Type}, ::Context) = "$(jl_decode_local(f)) = PB.decode(d, Int64, Val{:fixed})"
-jl_type_decode_expr(f::FieldType{Fixed32Type}, ::Context)  = "$(jl_decode_local(f)) = PB.decode(d, UInt32, Val{:fixed})"
-jl_type_decode_expr(f::FieldType{Fixed64Type}, ::Context)  = "$(jl_decode_local(f)) = PB.decode(d, UInt64, Val{:fixed})"
-jl_type_decode_expr(f::FieldType{SInt32Type}, ::Context)   = "$(jl_decode_local(f)) = PB.decode(d, Int32, Val{:zigzag})"
-jl_type_decode_expr(f::FieldType{SInt64Type}, ::Context)   = "$(jl_decode_local(f)) = PB.decode(d, Int64, Val{:zigzag})"
+function _decode_scalar(f::FieldType, ctx::Context)
+    tag = _decoding_val_type(f.type)
+    arg = isempty(tag) ? "" : ", Val{$tag}"
+    return "PB.decode(d, $(jl_typename(f.type, ctx))$arg)"
+end
+
+jl_type_decode_expr(f::FieldType, ctx::Context) = "$(jl_decode_local(f)) = $(_decode_scalar(f, ctx))"
 function jl_type_decode_expr(f::FieldType{MapType}, ::Context)
     K = _decoding_val_type(f.type.keytype)
     V = _decoding_val_type(f.type.valuetype)
@@ -50,14 +50,8 @@ function field_decode_expr(io, f::FieldType, i, ctx::Context)
     return nothing
 end
 
-jl_type_oneof_decode_expr(f::FieldType, ctx::Context) = "OneOf(:$(jl_fieldname(f)), PB.decode(d, $(jl_typename(f.type, ctx))))"
+jl_type_oneof_decode_expr(f::FieldType, ctx::Context) = "OneOf(:$(jl_fieldname(f)), $(_decode_scalar(f, ctx)))"
 jl_type_oneof_decode_expr(f::GroupType, ctx::Context) = "OneOf(:$(jl_fieldname(f)), PB.decode(d, Ref{$(jl_typename(f.type, ctx))}, Val{:group}))"
-jl_type_oneof_decode_expr(f::FieldType{SFixed32Type}, ::Context) = "OneOf(:$(jl_fieldname(f)), PB.decode(d, Int32, Val{:fixed}))"
-jl_type_oneof_decode_expr(f::FieldType{SFixed64Type}, ::Context) = "OneOf(:$(jl_fieldname(f)), PB.decode(d, Int64, Val{:fixed}))"
-jl_type_oneof_decode_expr(f::FieldType{Fixed32Type}, ::Context)  = "OneOf(:$(jl_fieldname(f)), PB.decode(d, UInt32, Val{:fixed}))"
-jl_type_oneof_decode_expr(f::FieldType{Fixed64Type}, ::Context)  = "OneOf(:$(jl_fieldname(f)), PB.decode(d, UInt64, Val{:fixed}))"
-jl_type_oneof_decode_expr(f::FieldType{SInt32Type}, ::Context)   = "OneOf(:$(jl_fieldname(f)), PB.decode(d, Int32, Val{:zigzag}))"
-jl_type_oneof_decode_expr(f::FieldType{SInt64Type}, ::Context)   = "OneOf(:$(jl_fieldname(f)), PB.decode(d, Int64, Val{:zigzag}))"
 function jl_type_oneof_decode_expr(f::FieldType{ReferencedType}, ctx::Context)
       _is_message(f.type, ctx) && return "OneOf(:$(jl_fieldname(f)), PB.decode(d, Ref{$(jl_typename(f.type, ctx))}))"
       return "OneOf(:$(jl_fieldname(f)), PB.decode(d, $(jl_typename(f.type, ctx))))"
@@ -95,7 +89,7 @@ end
 
 
 function generate_decode_method(io, t::MessageType, ctx::Context)
-    println(io, "function PB.decode(d::PB.AbstractProtoDecoder, ::Type{<:$(safename(t))}, _endpos::Int=0, _group::Bool=false)")
+    println(io, "function PB.decode(d::PB.AbstractProtoDecoder, ::Type{<:$(safename(t))}, _endpos::$BASE_MODULE.Int=0, _group::$BASE_MODULE.Bool=false)")
     n = length(t.fields)
     has_fields = n > 0
     for field in t.fields
@@ -107,7 +101,7 @@ function generate_decode_method(io, t::MessageType, ctx::Context)
         field_decode_expr(io, field, i, ctx)
     end
     has_fields && println(io, "        else")
-    println(io, "    " ^ (3 - !has_fields), "Base.skip(d, wire_type)")
+    println(io, "    " ^ (3 - !has_fields), "$BASE_MODULE.skip(d, wire_type)")
     has_fields && println(io, "        end")
     println(io, "    end")
     print(io, "    return ")

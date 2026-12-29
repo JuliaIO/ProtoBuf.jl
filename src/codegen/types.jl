@@ -41,21 +41,21 @@ function jl_typename(t::MapType, ctx::Context)
     val_type = jl_typename(t.valuetype, ctx)
     return string("Dict{", key_type, ',', _needs_subtyping_in_containers(t.valuetype, ctx) ? "<:" : "", val_type,"}")
 end
-jl_typename(::DoubleType, ::Context)   = "Float64"
-jl_typename(::FloatType, ::Context)    = "Float32"
-jl_typename(::Int32Type, ::Context)    = "Int32"
-jl_typename(::Int64Type, ::Context)    = "Int64"
-jl_typename(::UInt32Type, ::Context)   = "UInt32"
-jl_typename(::UInt64Type, ::Context)   = "UInt64"
-jl_typename(::SInt32Type, ::Context)   = "Int32"
-jl_typename(::SInt64Type, ::Context)   = "Int64"
-jl_typename(::Fixed32Type, ::Context)  = "UInt32"
-jl_typename(::Fixed64Type, ::Context)  = "UInt64"
-jl_typename(::SFixed32Type, ::Context) = "Int32"
-jl_typename(::SFixed64Type, ::Context) = "Int64"
-jl_typename(::BoolType, ::Context)     = "Bool"
-jl_typename(::StringType, ::Context)   = "String"
-jl_typename(::BytesType, ::Context)    = "Vector{UInt8}"
+jl_typename(::DoubleType, ::Context)   = "$BASE_MODULE.Float64"
+jl_typename(::FloatType, ::Context)    = "$BASE_MODULE.Float32"
+jl_typename(::Int32Type, ::Context)    = "$BASE_MODULE.Int32"
+jl_typename(::Int64Type, ::Context)    = "$BASE_MODULE.Int64"
+jl_typename(::UInt32Type, ::Context)   = "$BASE_MODULE.UInt32"
+jl_typename(::UInt64Type, ::Context)   = "$BASE_MODULE.UInt64"
+jl_typename(::SInt32Type, ::Context)   = "$BASE_MODULE.Int32"
+jl_typename(::SInt64Type, ::Context)   = "$BASE_MODULE.Int64"
+jl_typename(::Fixed32Type, ::Context)  = "$BASE_MODULE.UInt32"
+jl_typename(::Fixed64Type, ::Context)  = "$BASE_MODULE.UInt64"
+jl_typename(::SFixed32Type, ::Context) = "$BASE_MODULE.Int32"
+jl_typename(::SFixed64Type, ::Context) = "$BASE_MODULE.Int64"
+jl_typename(::BoolType, ::Context)     = "$BASE_MODULE.Bool"
+jl_typename(::StringType, ::Context)   = "$BASE_MODULE.String"
+jl_typename(::BytesType, ::Context)    = "Vector{$BASE_MODULE.UInt8}"
 jl_typename(t::MessageType, ::Context) = safename(t)
 # Note that proper handling of references is done in _ref_type_or_concrete_stub_or_param, which takes care
 # of stub types and type parametrizations. It calls this method in the regular case.
