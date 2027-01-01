@@ -110,10 +110,12 @@ abstract type var"##Abstract#A" end
 abstract type var"##Abstract#B" end
 
 struct var"##Stub#A"{T1<:var"##Abstract#B"} <: var"##Abstract#A"
-    b::T1
+    b::Union{Nothing,T1}
+    var"##Stub#A"{T1}(x1) where {T1} = new{T1}(x1)
+    var"##Stub#A"(x1) = (@__MODULE__).A(x1)
 end
 struct var"##Stub#B" <: var"##Abstract#B"
-    a::var"##Stub#A"{var"##Stub#B"}
+    a::Union{Nothing,var"##Stub#A"{var"##Stub#B"}}
 end
 const A = var"##Stub#A"{var"##Stub#B"} # <- This is fully concrete type
 const B = var"##Stub#B"                # <- This is fully concrete type
@@ -133,8 +135,41 @@ function codegen_cylic_stub(io, t::MessageType, ctx::Context)
     for field in t.fields
         generate_struct_field(io, field, ctx, type_params)
     end
+    if _needs_explicit_stub_constructor(t, ctx, type_params)
+        # An absent forward reference cannot determine its type parameter. The public
+        # alias supplies the reference types once all cyclic definitions are available.
+        stub = stub_type_name(t.name)
+        nparams = length(type_params.references) + length(type_params.oneofs)
+        params = join(("T$i" for i in 1:nparams), ',')
+        args = join(("x$i" for i in eachindex(t.fields)), ", ")
+        println(io, "    $stub{$params}($args) where {$params} = new{$params}($args)")
+        println(io, "    $stub($args) = (@__MODULE__).$(safename(t))($args)")
+    end
     println(io, "end")
 end
+
+function _needs_explicit_stub_constructor(t::MessageType, ctx::Context, type_params::TypeParams)
+    isempty(type_params.references) && return false
+    # Repeated and map fields carry their element or value type even when empty.
+    # Keep Julia's inferred constructor when those fields determine every reference.
+    inferred = Set{Tuple{Bool,String}}()
+    deps = Tuple{Bool,String}[]
+    for field in t.fields
+        ref = if field isa FieldType{MapType}
+            field.type.valuetype
+        elseif _is_repeated_field(field)
+            field.type
+        else
+            continue
+        end
+        ref isa Union{ReferencedType,MessageType} || continue
+        ref.name == t.name && return false
+        __types_needing_params!(deps, ctx._types_and_oneofs_requiring_type_params, ref.name,
+                                ctx._remaining_cyclic_defs, ctx.options, t.name, inferred)
+    end
+    return any(name -> (false, name) ∉ inferred, keys(type_params.references))
+end
+
 # After all the stubs are defined (see above), we generate a type alias to the concretized version
 # of the corresponding stub and then we proceed defining all the metadata and codec methods
 # as we do for non-cyclic types.
