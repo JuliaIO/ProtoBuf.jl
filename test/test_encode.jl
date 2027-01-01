@@ -483,6 +483,11 @@ end
     @test io.data == UInt8[0x0a, 0x06, 0x08, 0x05, 0x12, 0x02, 0x08, 0x0a]
 end
 
+struct _DummySizeMsg
+    x::Int64
+end
+PB.Codecs._encoded_size(m::_DummySizeMsg) = _encoded_size(m.x, 1)
+
 @testset "_encoded_size" begin
     @test _encoded_size(nothing) == 0
     @test _encoded_size(UInt8[0xff]) == 1
@@ -632,5 +637,28 @@ end
     @test _encoded_size(Dict("K" => typemax(Float32)), 1) == ((1 + 1 + 1) + (1 + 4)) + 2
     @test _encoded_size(Dict("K" => typemax(Float64)))    == ((1 + 1 + 1) + (1 + 8)) + 1
     @test _encoded_size(Dict("K" => typemax(Float64)), 1) == ((1 + 1 + 1) + (1 + 8)) + 2
+
+    # Empty collections return 0
+    @test _encoded_size(Int64[]) == 0
+    @test _encoded_size(Int64[], Val{:zigzag}) == 0
+    @test _encoded_size(String[]) == 0
+    @test _encoded_size(Dict{String,Int64}()) == 0
+    @test _encoded_size(Dict{Int64,Int64}(), Val{Tuple{:fixed,:zigzag}}) == 0
+    @test _encoded_size(_DummySizeMsg[]) == 0
+    @test _encoded_size(_DummySizeMsg[], 1, Val{:group}) == 0
+    @test _encoded_size([_DummySizeMsg(1), _DummySizeMsg(2)]) == 6
+    @test _encoded_size([_DummySizeMsg(1), _DummySizeMsg(2)], 1, Val{:group}) == 8
+
+    # `_encoded_size` uses explicit loops instead of `sum`/`mapreduce` so packages
+    # extending `Base.add_sum`/`mapreduce` (e.g. InitialValues) do not invalidate it.
+    for sig in (
+        (Vector{_DummySizeMsg},),
+        (Vector{Int64},),
+        (Vector{String},),
+        (Dict{String,Int64},),
+    )
+        ci = only(Base.code_typed(_encoded_size, sig)).first
+        @test !any(stmt -> occursin("mapreduce", string(stmt)), ci.code)
+    end
 end
 end # module
