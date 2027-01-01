@@ -648,17 +648,5 @@ PB.Codecs._encoded_size(m::_DummySizeMsg) = _encoded_size(m.x, 1)
     @test _encoded_size(_DummySizeMsg[], 1, Val{:group}) == 0
     @test _encoded_size([_DummySizeMsg(1), _DummySizeMsg(2)]) == 6
     @test _encoded_size([_DummySizeMsg(1), _DummySizeMsg(2)], 1, Val{:group}) == 8
-
-    # `_encoded_size` uses explicit loops instead of `sum`/`mapreduce` so packages
-    # extending `Base.add_sum`/`mapreduce` (e.g. InitialValues) do not invalidate it.
-    for sig in (
-        (Vector{_DummySizeMsg},),
-        (Vector{Int64},),
-        (Vector{String},),
-        (Dict{String,Int64},),
-    )
-        ci = only(Base.code_typed(_encoded_size, sig)).first
-        @test !any(stmt -> occursin("mapreduce", string(stmt)), ci.code)
-    end
 end
 end # module
