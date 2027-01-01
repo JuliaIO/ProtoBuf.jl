@@ -11,10 +11,9 @@ jobs:
     if: contains(github.event.pull_request.labels.*.name, 'run benchmark')
     steps:
       - uses: actions/checkout@v7
-      - uses: julia-actions/setup-julia@latest
+      - uses: julia-actions/setup-julia@v3
         with:
           version: 1
-      - uses: julia-actions/julia-buildpkg@latest
       - name: Install dependencies
         run: julia --color=yes -e 'using Pkg; pkg"add PkgBenchmark BenchmarkCI@0.1"'
       - name: Run benchmarks
