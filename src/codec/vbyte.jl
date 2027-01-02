@@ -13,10 +13,13 @@ end
 
 @noinline _malformed_varint_error() = error("Malformed varint: more than 10 bytes")
 
-@inline function vbyte_decode(io, ::Type{T}) where {T<:Union{UInt32,Int32}}
+@inline function vbyte_decode(io, ::Type{T}) where {T<:Union{UInt32,Int32,UInt64,Int64}}
     b = T(read(io, UInt8))
     b < 0x80 && return b
+    return _vbyte_decode_slow(io, b)
+end
 
+@noinline function _vbyte_decode_slow(io, b::T) where {T<:Union{UInt32,Int32}}
     x = b & 0x7F
     b = T(read(io, UInt8))
     b < 0x80 && return (x | (b << 7))
@@ -42,10 +45,7 @@ end
     _malformed_varint_error()
 end
 
-@inline function vbyte_decode(io, ::Type{T}) where {T<:Union{UInt64,Int64}}
-    b = T(read(io, UInt8))
-    b < 0x80 && return b
-
+@noinline function _vbyte_decode_slow(io, b::T) where {T<:Union{UInt64,Int64}}
     x = b & 0x7F
     b = T(read(io, UInt8))
     b < 0x80 && return (x | (b << 7))

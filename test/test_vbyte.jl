@@ -66,7 +66,38 @@ test_vbyte_roundtrip(input) = (io = PipeBuffer(); vbyte_encode(io, unsigned(inpu
 
     @testset "decode more than 10 bytes" begin
         @test_throws ErrorException vbyte_decode(PipeBuffer(UInt8[fill(0x80, 10); 0x00]), UInt32)
+        @test_throws ErrorException vbyte_decode(PipeBuffer(UInt8[fill(0x80, 10); 0x00]), Int32)
         @test_throws ErrorException vbyte_decode(PipeBuffer(UInt8[fill(0x80, 10); 0x00]), UInt64)
+        @test_throws ErrorException vbyte_decode(PipeBuffer(UInt8[fill(0x80, 10); 0x00]), Int64)
+    end
+
+    @testset "decode signed types" begin
+        @test vbyte_decode(PipeBuffer(UInt8[0x00]), Int32) === Int32(0)
+        @test vbyte_decode(PipeBuffer(UInt8[0x7f]), Int32) === Int32(127)
+        @test vbyte_decode(PipeBuffer(UInt8[0x80, 0x01]), Int32) === Int32(128)
+        @test vbyte_decode(PipeBuffer(UInt8[0xfe, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01]), Int32) === Int32(-2)
+        @test vbyte_decode(PipeBuffer(UInt8[0x00]), Int64) === Int64(0)
+        @test vbyte_decode(PipeBuffer(UInt8[0x7f]), Int64) === Int64(127)
+        @test vbyte_decode(PipeBuffer(UInt8[0x80, 0x01]), Int64) === Int64(128)
+        @test vbyte_decode(PipeBuffer(UInt8[0xfe, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01]), Int64) === Int64(-2)
+    end
+
+    @testset "multi-byte decode stays outlined" begin
+        # Avoid inlining the multi-byte continuation stages into generated message decoders
+        # with hundreds of varint/bool fields.
+        function calls_vbyte_slow(f, argtypes)
+            ci, _ = only(Base.code_typed(f, argtypes))
+            return any(ci.code) do stmt
+                stmt isa Expr && stmt.head === :invoke || return false
+                target = stmt.args[1]
+                mi = target isa Core.MethodInstance ? target : target.def
+                return mi.def.name === :_vbyte_decode_slow
+            end
+        end
+        for T in (UInt32, Int32, UInt64, Int64)
+            @test calls_vbyte_slow(vbyte_decode, (IOBuffer, Type{T}))
+        end
+        @test calls_vbyte_slow(Codecs.decode, (Codecs.ProtoDecoder{IOBuffer,typeof(eof)}, Type{Bool}))
     end
 
     @testset "encode" begin
