@@ -66,7 +66,20 @@ test_vbyte_roundtrip(input) = (io = PipeBuffer(); vbyte_encode(io, unsigned(inpu
 
     @testset "decode more than 10 bytes" begin
         @test_throws ErrorException vbyte_decode(PipeBuffer(UInt8[fill(0x80, 10); 0x00]), UInt32)
+        @test_throws ErrorException vbyte_decode(PipeBuffer(UInt8[fill(0x80, 10); 0x00]), Int32)
         @test_throws ErrorException vbyte_decode(PipeBuffer(UInt8[fill(0x80, 10); 0x00]), UInt64)
+        @test_throws ErrorException vbyte_decode(PipeBuffer(UInt8[fill(0x80, 10); 0x00]), Int64)
+    end
+
+    @testset "decode signed types" begin
+        @test vbyte_decode(PipeBuffer(UInt8[0x00]), Int32) === Int32(0)
+        @test vbyte_decode(PipeBuffer(UInt8[0x7f]), Int32) === Int32(127)
+        @test vbyte_decode(PipeBuffer(UInt8[0x80, 0x01]), Int32) === Int32(128)
+        @test vbyte_decode(PipeBuffer(UInt8[0xfe, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01]), Int32) === Int32(-2)
+        @test vbyte_decode(PipeBuffer(UInt8[0x00]), Int64) === Int64(0)
+        @test vbyte_decode(PipeBuffer(UInt8[0x7f]), Int64) === Int64(127)
+        @test vbyte_decode(PipeBuffer(UInt8[0x80, 0x01]), Int64) === Int64(128)
+        @test vbyte_decode(PipeBuffer(UInt8[0xfe, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01]), Int64) === Int64(-2)
     end
 
     @testset "encode" begin
